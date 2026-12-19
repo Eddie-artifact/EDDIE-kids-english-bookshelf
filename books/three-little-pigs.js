@@ -1,4 +1,5 @@
 /* 書本資料：The Three Little Pigs（三隻小豬，19 世紀英國民間故事，公有領域；文字與插圖為原創改寫，採溫和結局）
+   角色用本檔自己的 art（擬人 Q 版，與動畫第二稿一致），不改共用 art.js。
    格式說明見 README.md。 */
 window.BOOKS = window.BOOKS || [];
 (function () {
@@ -9,6 +10,98 @@ window.BOOKS = window.BOOKS || [];
     titleZh: '三隻小豬',
     tags: ['11 pages', 'Easy / Challenge'],
     cover: A => A.scene(A.tree(40, .8), A.house(305, 'brick'), A.pig(90, 169, .85, 1, B, 2), A.pig(160, 169, .85, 1, G, 2), A.pig(228, 169, .85, 1, O, 2)),
+    /* 這本書自己的角色（覆蓋共用 art.js 的 pig／wolf）：跟動畫第二稿一樣的擬人 Q 版小豬與大野狼。
+       呼叫方式與共用版相同：pig(x, y, s, f, 背心色, m)、wolf(x, y, s, f, m)；y 與舊版相同，腳底自動對齊地面。 */
+    art: (function () {
+      const INK = '#2A3524', P1 = '#F4AFBF', PD = '#E58FA5', SH = '#7a4b3a';
+      const cap = (x0, y0, x1, y1, w, c) => `<path d="M${x0} ${y0}L${x1} ${y1}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+      const ell = (cx, cy, rx, ry, c, extra = '') => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${c}" ${extra}/>`;
+      // 背心色 → 哪一隻豬（老大稻草、老二木頭、老三磚頭），衣服和帽子跟動畫一致
+      const WHO = { '#4ea8de': ['p1', '#E2A33A'], '#52b788': ['p2', '#8A5A34'], '#ff8c42': ['p3', '#B4472F'] };
+      const HAT = {
+        p1: `${ell(0, -88, 128, 26, '#E9C46A')}<path d="M-66 -90Q-60 -160 0 -162Q60 -160 66 -90Z" fill="#E2A33A"/><rect x="-66" y="-112" width="132" height="16" fill="#C0392B"/>`,
+        p2: `<path d="M-92 -70Q-80 -150 0 -150Q80 -150 92 -70Z" fill="#5E9A4E"/><path d="M40 -75Q130 -82 150 -62L60 -58Z" fill="#4a7d3d"/><circle cx="0" cy="-150" r="10" fill="#4a7d3d"/>`,
+        p3: `<path d="M-98 -66Q-96 -170 0 -170Q96 -170 98 -66Z" fill="#F2C14E"/><rect x="-112" y="-74" width="224" height="18" rx="9" fill="#E2A33A"/><rect x="-10" y="-168" width="20" height="100" fill="#E2A33A"/>`,
+      };
+      let uid = 0;
+      /* m：0 開心、1 害怕（雙手舉高、眼睛睜大、嘴巴 O）、2 很開心（揮手、張嘴笑） */
+      const pig = (x, y, s = 1, f = 1, c = '#4ea8de', m = 0) => {
+        const [who, cloth] = WHO[c] || ['p1', c], k = .25 * s, id = 'pc' + (++uid), off = 14;
+        const arm = (side) => {
+          let hx = side * 122, hy = -120;
+          if (m === 1) { hx = side * 112; hy = -330; }
+          if (m === 2 && side > 0) { hx = 150; hy = -300; }
+          return cap(side * 82, -212, hx, hy, 34, P1) + `<circle cx="${hx}" cy="${hy}" r="19" fill="${P1}"/>`;
+        };
+        const eyes = [-1, 1].map((sd) => {
+          const ex = sd * 42 + off, ey = -12, w = m === 1 ? 1.35 : 1;
+          return (m === 2 ? `<path d="M${ex - 14} ${ey + 4}Q${ex} ${ey - 14} ${ex + 14} ${ey + 4}" stroke="${INK}" stroke-width="7" fill="none" stroke-linecap="round"/>`
+            : ell(ex, ey, 12 * w, 15 * w, INK) + `<circle cx="${ex + 4}" cy="${ey - 6}" r="4.5" fill="#fff"/>`)
+            + (m === 1 ? `<path d="M${ex - 14 * sd} ${ey - 30 + 4 * sd}L${ex + 12 * sd} ${ey - 36 - 6 * sd}" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>` : '')
+            + `<circle cx="${sd * 72 + off * .6}" cy="28" r="18" fill="#F07F9C" opacity=".55"/>`;
+        }).join('');
+        const mouth = m === 1 ? ell(off, 80, 13, 18, '#8a3a4a') : m === 2 ? `<path d="M${off - 26} 68Q${off} 104 ${off + 26} 68Z" fill="#8a3a4a"/>`
+          : `<path d="M${off - 22} 72Q${off} 90 ${off + 22} 72" stroke="${INK}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+        return `<g transform="translate(${x} ${y + 31}) scale(${k * f} ${k})">
+${ell(0, 2, 120, 16, INK, 'opacity=".15"')}
+<path d="M-80 -140Q-120 -150 -112 -180Q-100 -196 -94 -176" stroke="${PD}" stroke-width="9" fill="none" stroke-linecap="round"/>
+${[-42, 42].map((dx) => cap(dx, -90, dx, -18, 46, P1) + `<rect x="${dx - 26}" y="-22" width="52" height="22" rx="10" fill="${SH}"/>`).join('')}
+${arm(-1)}
+<clipPath id="${id}"><ellipse cx="0" cy="-160" rx="100" ry="112"/></clipPath>
+${ell(0, -160, 100, 112, P1)}
+<g clip-path="url(#${id})">${ell(-34, -140, 70, 100, PD, 'opacity=".3"')}<rect x="-110" y="-176" width="220" height="160" fill="${cloth}"/><rect x="-36" y="-150" width="72" height="46" rx="10" fill="#000" opacity=".12"/></g>
+<path d="M-60 -175L-48 -252M60 -175L48 -252" stroke="${cloth}" stroke-width="20"/>
+<circle cx="-56" cy="-182" r="8" fill="#FFE3A8"/><circle cx="56" cy="-182" r="8" fill="#FFE3A8"/>
+${arm(1)}
+<g transform="translate(0 -318)">
+${[-1, 1].map((sd) => `<g transform="translate(${sd * 70} -70)"><path d="M${-sd * 18} -6L${sd * 36} -58L${sd * 28} 26Z" fill="${P1}"/><path d="M${-sd * 4} -4L${sd * 26} -36L${sd * 22} 12Z" fill="${PD}"/></g>`).join('')}
+${ell(0, 0, 108, 104, P1)}${ell(-30, -48, 40, 22, '#fff', 'opacity=".25"')}
+${eyes}
+${ell(off, 30, 44, 31, PD)}${ell(off - 15, 30, 7, 11, '#b5566f')}${ell(off + 15, 30, 7, 11, '#b5566f')}
+${mouth}
+${HAT[who] || ''}
+</g></g>`;
+      };
+      /* m：0 得意、1 吹氣（鼓胸、臉頰鼓起、風）、2 燙到（雙手舉高、張嘴、冒煙） */
+      const G = '#8C96A3', GD = '#6E7885', GL = '#E6E9EC', TR = '#3E5C86';
+      const wolf = (x, y, s = 1, f = 1, m = 0) => {
+        const k = .29 * s, id = 'wc' + (++uid), ch = m === 1 ? 1.08 : 1;
+        const arm = (side) => {
+          let hx = side * 96, hy = -165;
+          if (m === 1) { hx = side * 70 - 20; hy = -170; }
+          if (m === 2) { hx = side * 100; hy = -380; }
+          return cap(side * 62, -265, hx, hy, 36, G) + `<circle cx="${hx}" cy="${hy}" r="20" fill="${GD}"/>`;
+        };
+        const eyes = [[20, 13], [66, 15]].map(([ex, r]) => {
+          const w = m === 2 ? 1.3 : 1, b = m === 0 ? .8 : m === 1 ? 1 : -1;
+          return ell(ex, -22, r * 1.15 * w, r * 1.35 * w, '#fff') + `<circle cx="${ex + 3}" cy="-20" r="${r * .6}" fill="${INK}"/>`
+            + `<path d="M${ex - r - 2} ${-46 + b * 2 - (b < 0 ? 8 : 0)}L${ex + r + 2} ${-44 + b * 8}" stroke="#3d444d" stroke-width="9" stroke-linecap="round"/>`;
+        }).join('');
+        const mouth = m === 1 ? ell(150, 46, 18, 20, '#5a2a33')
+          : m === 2 ? `<path d="M60 44Q110 120 150 40Q110 52 60 44Z" fill="#5a2a33"/><path d="M77 48L84 60L91 47M119 48L126 60L133 47" fill="#fff"/>`
+          : `<path d="M70 46Q112 64 148 42" stroke="${INK}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+        const fx = m === 1 ? `<path d="M200 -330q60 -20 120 0M210 -290q70 0 140 0M200 -250q60 20 120 0" stroke="#7cc7ff" stroke-width="16" fill="none" stroke-linecap="round"/>`
+          : m === 2 ? `<path d="M-60 -560q-14 -30 6 -50M0 -580q-14 -30 6 -50M60 -560q-14 -30 6 -50" stroke="#fff" stroke-width="12" fill="none" stroke-linecap="round" opacity=".9"/>` : '';
+        return `<g transform="translate(${x} ${y + 42}) scale(${k * f} ${k})">
+${ell(0, 2, 110, 16, INK, 'opacity=".15"')}
+<path d="M-60 -150Q-170 -150 -190 -230Q-140 -200 -50 -190Z" fill="${GD}"/>${ell(-182, -226, 16, 12, GL, 'transform="rotate(-34 -182 -226)"')}
+${[-36, 36].map((dx) => cap(dx, -120, dx, -24, 50, TR) + ell(dx + 14, -10, 34, 15, GD)).join('')}
+${arm(-1)}
+<clipPath id="${id}"><ellipse cx="0" cy="-205" rx="${82 * ch}" ry="${120 * ch}"/></clipPath>
+${ell(0, -205, 82 * ch, 120 * ch, G)}${ell(16, -200, 48 * ch, 88 * ch, GL)}
+<g clip-path="url(#${id})"><rect x="-100" y="-150" width="200" height="80" fill="${TR}"/></g>
+<path d="M-48 -300Q10 -280 56 -300" stroke="#C0392B" stroke-width="16" fill="none" stroke-linecap="round"/>
+${arm(1)}
+<g transform="translate(10 -380)">
+${[[-40, -1], [28, 1]].map(([ex, sd]) => `<g transform="translate(${ex} -70) rotate(${sd * 6})"><path d="M-26 10L0 -82L28 10Z" fill="${GD}"/><path d="M-12 4L0 -52L14 4Z" fill="#D9A3AE"/></g>`).join('')}
+${ell(0, 0, 92, 86, G)}${ell(86, 28, 76, 40, GL, 'transform="rotate(-3.4 86 28)"')}
+${m === 1 ? `<circle cx="64" cy="36" r="42" fill="#EECAD2"/>` : ''}
+${ell(160, 14, 17, 13, INK)}<circle cx="156" cy="9" r="4" fill="#fff"/>
+${eyes}${mouth}
+</g>${fx}</g>`;
+      };
+      return { pig, wolf };
+    })(),
     cast: {
       p: { en: 'Pig', zh: '小豬', color: 'light-dark(#c2417a,#ff9cc4)' },
       w: { en: 'Wolf', zh: '大野狼', color: 'light-dark(#4a5a6c,#b4c6d8)' }
@@ -42,7 +135,7 @@ window.BOOKS = window.BOOKS || [];
         e: [['n', 'Huff! Puff! Whoosh!'], ['n', 'The straw house fell down. The pig ran to the stick house.']],
         c: [['n', 'He huffed and he puffed. Whoosh!'], ['n', 'The straw house blew away, and the little pig ran as fast as he could to his brother.']],
         z: '呼！噗！咻——！稻草屋倒了，小豬趕快跑去木頭屋。' },
-      { art: A => A.scene(A.wolf(80, 158, .8, 1, 1), A.house(235, 'stick', 1, 1), A.pig(318, 169, .75, 1, B, 1), A.pig(370, 169, .75, 1, G, 1)),
+      { art: A => A.scene(A.wolf(80, 158, .8, 1, 1), A.house(235, 'stick', 1, 1), A.pig(300, 169, .75, 1, B, 1), A.pig(352, 169, .75, 1, G, 1)),
         e: [['n', 'Then the wolf came to the stick house.'], ['n', 'Huff! Puff! Whoosh! Down it went, and the two pigs ran!']],
         c: [['n', 'The wolf followed them to the stick house.'], ['n', 'He huffed and he puffed. Crash! The sticks flew everywhere, and the two pigs ran to the brick house.']],
         z: '大野狼又來到木頭屋。呼！噗！咻——！房子倒了，兩隻小豬趕快逃跑！' },
@@ -50,7 +143,7 @@ window.BOOKS = window.BOOKS || [];
         e: [['n', 'Then the wolf came to the brick house. He huffed and he puffed.'], ['n', 'But the brick house did not fall!']],
         c: [['n', 'At last, the wolf came to the brick house. He huffed and he puffed, and he puffed and he huffed.'], ['n', 'But the strong brick house did not move at all!']],
         z: '大野狼來到磚頭屋，吹呀吹、吹呀吹……可是磚頭屋一動也不動！' },
-      { art: A => A.room(A.pot(200, 196), A.wolf(205, 120, .8, 1, 2), A.pig(62, 180, .8, 1, O, 2), A.bubble(205, 18, 'Hot, hot, hot!')),
+      { art: A => A.room(A.pot(200, 196), A.wolf(200, 132, .72, 1, 2), A.pig(70, 180, .8, 1, O, 2), A.bubble(14, 18, 'Hot, hot, hot!')),
         e: [['n', 'The wolf climbed down the chimney.'], ['n', 'Splash! Into a pot of hot water! Hot, hot, hot!']],
         c: [['n', 'The angry wolf climbed onto the roof and slid down the chimney.'], ['n', 'Splash! He landed right in a big pot of hot water!']],
         z: '大野狼從煙囪爬下來。撲通！掉進一鍋熱水裡！好燙、好燙、好燙！' },
