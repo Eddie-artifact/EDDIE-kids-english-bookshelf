@@ -11,7 +11,7 @@
   function initCn() {
     const btn = $('cnBtn');
     const apply = (on) => { document.body.classList.toggle('cn', on); btn.setAttribute('aria-pressed', on); };
-    apply(store.get('shelf-cn', '1') === '1');
+    apply(store.get('shelf-cn', '0') === '1');
     btn.onclick = () => { const on = !document.body.classList.contains('cn'); apply(on); store.set('shelf-cn', on ? '1' : '0'); };
   }
 
