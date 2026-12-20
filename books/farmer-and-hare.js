@@ -9,7 +9,7 @@ window.BOOKS = window.BOOKS || [];
     tags: ['11 pages', 'Easy / Challenge'],
     /* 這本書自己的插圖（草稿版 Q 版：大頭、腮紅；背景用狐假虎威動畫的淡色天空＋圓樹）。共用 art.js 不動。 */
     art: (function () {
-      const INK = '#2a3524', SK = '#ffd9b8', HAT = '#e9c46a', HATD = '#c9a24a', PANTS = '#7a5a3a';
+      const INK = '#2a3524', SK = '#9a6644', FUR = '#a8744b', MUZ = '#ecd0ab', HAT = '#e9c46a', HATD = '#c9a24a', PANTS = '#7a5a3a';
       const MOOD = {
         day: ['#c9e3ea', '#f3ecd8', '#b9d7a0', '#8cc06f', '#fff3c4'],
         hot: ['#f9d39a', '#fdf0d0', '#d7d98f', '#b9c46d', '#ffd23f'],
@@ -44,7 +44,7 @@ window.BOOKS = window.BOOKS || [];
         if (kind === 'weeds') return `<path d="M${x} ${y} l-5 -30 M${x} ${y} l6 -36 M${x} ${y} l0 -26 M${x + 2} ${y} l10 -22" stroke="#7a9a3a" stroke-width="3" stroke-linecap="round"/>`;
         return `<path d="M${x} ${y} V${y - 30}" stroke="#c99a2e" stroke-width="2.4"/>${[0, 1, 2, 3].map((k) => `<ellipse cx="${x + (k % 2 ? 3 : -3)}" cy="${y - 32 - k * 5}" rx="3" ry="4.5" fill="#f2c14e"/>`).join('')}`;
       }).join('');
-      /* 農夫：m = work（拿鋤頭）／yay（雙手舉高）／sit（坐著等）／hot（坐著擦汗）／sad（難過）／carry（抱兔子）／idea（想到主意）；c = 衣服顏色 */
+      /* 農夫（擬人小熊，2026-12-20 使用者選定，與影片一致）：m = work（拿鋤頭）／yay（雙手舉高）／sit（坐著等）／hot（坐著擦汗）／sad（難過）／carry（抱兔子）／idea（想到主意）；c = 衣服顏色 */
       const farmer = (x, y = 236, s = 1, f = 1, m = 'work', c = '#4f8fc0') => {
         const sit = m === 'sit' || m === 'hot', arm = (x1, y1, x2, y2) => `<path d="M${x1} ${y1} Q${(x1 + x2) / 2 + 4} ${(y1 + y2) / 2} ${x2} ${y2}" stroke="${c}" stroke-width="8" fill="none" stroke-linecap="round"/><circle cx="${x2}" cy="${y2}" r="5" fill="${SK}"/>`;
         const eyes = m === 'sad' ? `<path d="M-9 -64 q4 -3 8 0 M5 -64 q4 -3 8 0" stroke="${INK}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`
@@ -67,7 +67,7 @@ ${sit ? `<path d="M-12 -4 h28" stroke="${PANTS}" stroke-width="11" stroke-lineca
 <g transform="translate(0 ${sit ? 10 : 0})">
 <path d="M-17 -20 Q-18 -46 0 -48 Q18 -46 17 -20 Z" fill="${c}"/><path d="M-6 -46 L0 -36 L6 -46" stroke="#fff" stroke-width="3" fill="none"/>
 ${arms}${m === 'carry' ? hare(-4, -8, 1.2, 1, 'held') + `<circle cx="-14" cy="-30" r="5" fill="${SK}"/><circle cx="16" cy="-28" r="5" fill="${SK}"/>` : ''}
-<circle cx="0" cy="-66" r="22" fill="${SK}"/>${eyes}${mouth}
+<circle cx="-17" cy="-82" r="9" fill="${FUR}"/><circle cx="19" cy="-82" r="9" fill="${FUR}"/><circle cx="-17" cy="-82" r="4.5" fill="#d9a882"/><circle cx="19" cy="-82" r="4.5" fill="#d9a882"/><circle cx="0" cy="-66" r="23" fill="${FUR}"/><ellipse cx="2" cy="-56" rx="11.5" ry="8.5" fill="${MUZ}"/>${eyes}<ellipse cx="2" cy="-60.5" rx="3.8" ry="2.7" fill="${INK}"/>${mouth}
 <circle cx="-12" cy="-58" r="4.5" fill="#f4a0a0" opacity=".6"/><circle cx="16" cy="-58" r="4.5" fill="#f4a0a0" opacity=".6"/>
 <path d="M-34 -78 L0 -100 L34 -78 Q0 -72 -34 -78Z" fill="${HAT}"/><path d="M-34 -78 Q0 -72 34 -78" stroke="${HATD}" stroke-width="3" fill="none"/><path d="M-12 -92 L0 -100 L12 -92" stroke="${HATD}" stroke-width="2" fill="none"/>
 </g></g>`;
@@ -89,7 +89,7 @@ ${dz ? `<path d="M18 -30 l6 6 M24 -30 l-6 6" stroke="${INK}" stroke-width="2.2" 
       return { farm, tree, stump, bush, crops, farmer, hare, stars, cart, zzz };
     })(),
     pics: {
-      farmer: '👨‍🌾', farmers: '👨‍🌾', field: '🌾', hare: '🐇', stump: '🪵', tree: '🌳', sun: '☀️', hot: '🥵',
+      farmer: '🧑‍🌾', farmers: '🧑‍🌾', bear: '🐻', field: '🌾', hare: '🐇', stump: '🪵', tree: '🌳', sun: '☀️', hot: '🥵',
       dig: '⛏️', hoe: '⛏️', bushes: '🌿', zoom: '💨', bump: '💥', dizzy: '😵', stars: '💫', lucky: '🍀', luck: '🍀',
       idea: '💡', night: '🌙', wait: '⏳', weeds: '🌱', plants: '🌱', plant: '🌱', dry: '🏜️', harvest: '🌾', grain: '🌾',
       carts: '🛒', food: '🍚', sad: '😢', happy: '😊', spring: '🌸', summer: '☀️', home: '🏠', fire: '🔥', smiled: '😄',
@@ -99,13 +99,13 @@ ${dz ? `<path d="M18 -30 l6 6 M24 -30 l-6 6" stroke="${INK}" stroke-width="2.2" 
     },
     cover: A => A.farm('day', A.tree(78, 1.4), A.stump(196), A.farmer(104, 232, 1.05, 1, 'sit'), A.bush(356, 236, 1.1), A.hare(290, 236, 1.1, -1, 'run'), A.speed(326, 196, 1)),
     cast: {
-      f: { en: 'Farmer Song', zh: '宋國農夫', color: 'light-dark(#2f6f9a,#8cc4ec)' }
+      f: { en: 'Farmer Bear', zh: '小熊農夫', color: 'light-dark(#2f6f9a,#8cc4ec)' }
     },
     pages: [
       { art: A => A.farm('day', A.tree(42, 1.1), A.tree(372, .9), A.crops('young', 12, 6), A.crops('young', 300, 5), A.farmer(160, 236, 1.1, 1, 'work'), A.bubble(196, 22, 'Dig, dig, dig!')),
-        e: [['n', 'Once upon a time, there was a farmer named Song.'], ['n', 'Every day, he worked in his field. Dig, dig, dig!']],
-        c: [['n', 'Once upon a time, in the land of Song, there lived a hardworking farmer.'], ['n', 'Every morning, he went to his field to dig and plant. Dig, dig, dig!']],
-        z: '很久很久以前，宋國有一個勤勞的農夫。每天早上，他都到田裡挖土、種東西。挖呀、挖呀、挖！' },
+        e: [['n', 'Once upon a time, there was a little bear. He was a farmer.'], ['n', 'Every day, he worked in his field. Dig, dig, dig!']],
+        c: [['n', 'Once upon a time, in the land of Song, there lived a hardworking little bear. He was a farmer.'], ['n', 'Every morning, he went to his field to dig and plant. Dig, dig, dig!']],
+        z: '很久很久以前，宋國住著一隻勤勞的小熊，他是一個農夫。每天早上，他都到田裡挖土、種東西。挖呀、挖呀、挖！' },
       { art: A => A.farm('hot', A.tree(300, 1.5), A.stump(232), A.crops('young', 12, 7), A.farmer(318, 232, 1.05, -1, 'hot'), A.bubble(20, 22, 'Phew! So hot!')),
         e: [['n', 'One day, the sun was very hot.'], ['f', 'I need a rest,'], ['n', 'said the farmer. He sat by an old stump.']],
         c: [['n', 'One summer day, the sun was so hot that the ground felt like fire.'], ['f', 'Phew! I need a rest,'], ['n', 'said the farmer. He sat in the shade of a big tree, next to an old tree stump.']],
@@ -158,10 +158,11 @@ ${dz ? `<path d="M18 -30 l6 6 M24 -30 l-6 6" stroke="${INK}" stroke-width="2.2" 
       'another': { ipa: '/əˈnʌðər/', en: 'one more', zh: '另一個' },
       'any': { ipa: '/ˈeni/', en: 'even a little', zh: '任何、一點' },
       'at': { ipa: '/æt/', en: 'in or near a place or time', zh: '在' },
+      'bear': { ipa: '/ber/', en: 'a big, furry animal', zh: '熊' },
       'became': { ipa: '/bɪˈkeɪm/', en: 'turned into (past of become)', zh: '變成了' },
       'big': { ipa: '/bɪɡ/', en: 'large', zh: '大的' },
       'brown': { ipa: '/braʊn/', en: 'the color of dirt and wood', zh: '咖啡色的' },
-      'bump': { ipa: '/bʌmp/', en: 'the sound of hitting something', zh: '碰（撞到的聲音）' },
+      'bump': { ipa: '/bʌmp/', en: 'the sound of hitting something', zh: '碰（撞到的聲音）', k: 1 },
       'bushes': { ipa: '/ˈbʊʃɪz/', en: 'small, low plants with many branches', zh: '灌木叢、草叢' },
       'busy': { ipa: '/ˈbɪzi/', en: 'having lots to do', zh: '忙碌的' },
       'but': { ipa: '/bʌt/', en: 'used to show something different', zh: '但是' },
@@ -171,7 +172,7 @@ ${dz ? `<path d="M18 -30 l6 6 M24 -30 l-6 6" stroke="${INK}" stroke-width="2.2" 
       'come': { ipa: '/kʌm/', en: 'move closer', zh: '來' },
       'crashed': { ipa: '/kræʃt/', en: 'hit something hard (past of crash)', zh: '撞上了' },
       'day': { ipa: '/deɪ/', en: 'the time when it is light', zh: '天、日子' },
-      'dig': { ipa: '/dɪɡ/', en: 'make a hole in the ground', zh: '挖' },
+      'dig': { ipa: '/dɪɡ/', en: 'make a hole in the ground', zh: '挖', k: 1 },
       'dizzy': { ipa: '/ˈdɪzi/', en: 'feeling like everything is spinning', zh: '頭暈的' },
       'does': { ipa: '/dʌz/', en: 'used to ask or say "not" (does not)', zh: '（助動詞）' },
       'down': { ipa: '/daʊn/', en: 'to a lower place', zh: '向下' },
@@ -222,6 +223,7 @@ ${dz ? `<path d="M18 -30 l6 6 M24 -30 l-6 6" stroke="${INK}" stroke-width="2.2" 
       'just': { ipa: '/dʒʌst/', en: 'only; simply', zh: '只要、就' },
       'land': { ipa: '/lænd/', en: 'a country; the ground', zh: '國家、土地' },
       'like': { ipa: '/laɪk/', en: 'the same as', zh: '像' },
+      'little': { ipa: '/ˈlɪtəl/', en: 'small', zh: '小小的' },
       'lived': { ipa: '/lɪvd/', en: 'had a home (past of live)', zh: '住' },
       'long': { ipa: '/lɔːŋ/', en: 'for a lot of time (all day long)', zh: '長久地' },
       'looked': { ipa: '/lʊkt/', en: 'used your eyes (past of look)', zh: '看' },
@@ -232,7 +234,6 @@ ${dz ? `<path d="M18 -30 l6 6 M24 -30 l-6 6" stroke="${INK}" stroke-width="2.2" 
       'morning': { ipa: '/ˈmɔːrnɪŋ/', en: 'the early part of the day', zh: '早上' },
       'move': { ipa: '/muːv/', en: 'change place', zh: '移動' },
       'must': { ipa: '/mʌst/', en: 'have to', zh: '必須' },
-      'named': { ipa: '/neɪmd/', en: 'called (with the name)', zh: '名叫' },
       'need': { ipa: '/niːd/', en: 'must have', zh: '需要' },
       'next': { ipa: '/nekst/', en: 'coming after this one', zh: '下一個' },
       'night': { ipa: '/naɪt/', en: 'the dark time when we sleep', zh: '晚上' },
@@ -266,14 +267,14 @@ ${dz ? `<path d="M18 -30 l6 6 M24 -30 l-6 6" stroke="${INK}" stroke-width="2.2" 
       'sit': { ipa: '/sɪt/', en: 'rest on a seat', zh: '坐' },
       'smiled': { ipa: '/smaɪld/', en: 'made a happy face (past of smile)', zh: '笑了' },
       'so': { ipa: '/soʊ/', en: 'very; and because of that', zh: '那麼、所以' },
-      'song': { ipa: '/sɔːŋ/', en: 'an old country in China (the farmer\'s name)', zh: '宋（國名、農夫的名字）' },
+      'song': { ipa: '/sɔːŋ/', en: 'an old country in China, where the story happens', zh: '宋（古代國名）' },
       'soon': { ipa: '/suːn/', en: 'in a short time', zh: '很快地' },
       'spring': { ipa: '/sprɪŋ/', en: 'the season when plants start to grow', zh: '春天' },
       'stars': { ipa: '/stɑːrz/', en: 'small lights you "see" when you hit your head', zh: '星星（眼冒金星）' },
       'stump': { ipa: '/stʌmp/', en: 'the bottom part of a tree left after it is cut', zh: '樹樁', k: 1 },
       'suddenly': { ipa: '/ˈsʌdənli/', en: 'quickly and by surprise', zh: '突然' },
       'summer': { ipa: '/ˈsʌmər/', en: 'the hottest season', zh: '夏天' },
-      'sun': { ipa: '/sʌn/', en: 'the bright star that gives us light', zh: '太陽', k: 1 },
+      'sun': { ipa: '/sʌn/', en: 'the bright star that gives us light', zh: '太陽' },
       'tall': { ipa: '/tɔːl/', en: 'high', zh: '高的' },
       'that': { ipa: '/ðæt/', en: 'so; the one there', zh: '那個；以致於' },
       'the': { ipa: '/ðə/', en: 'that one', zh: '這個、那個' },
@@ -283,7 +284,7 @@ ${dz ? `<path d="M18 -30 l6 6 M24 -30 l-6 6" stroke="${INK}" stroke-width="2.2" 
       'to': { ipa: '/tuː/', en: 'toward; in order to', zh: '到、為了' },
       'too': { ipa: '/tuː/', en: 'more than is good', zh: '太' },
       'took': { ipa: '/tʊk/', en: 'carried (past of take)', zh: '帶走' },
-      'tree': { ipa: '/triː/', en: 'a tall plant with a trunk', zh: '樹', k: 1 },
+      'tree': { ipa: '/triː/', en: 'a tall plant with a trunk', zh: '樹' },
       'up': { ipa: '/ʌp/', en: 'higher (pick up = lift)', zh: '向上' },
       'upon': { ipa: '/əˈpɑːn/', en: 'on (in "once upon a time")', zh: '在…之上' },
       'very': { ipa: '/ˈveri/', en: 'really', zh: '非常' },
@@ -297,10 +298,10 @@ ${dz ? `<path d="M18 -30 l6 6 M24 -30 l-6 6" stroke="${INK}" stroke-width="2.2" 
       'why': { ipa: '/waɪ/', en: 'for what reason', zh: '為什麼' },
       'will': { ipa: '/wɪl/', en: 'going to', zh: '將要' },
       'without': { ipa: '/wɪˈðaʊt/', en: 'not having', zh: '沒有…' },
-      'work': { ipa: '/wɜːrk/', en: 'do a job', zh: '工作', k: 1 },
+      'work': { ipa: '/wɜːrk/', en: 'do a job', zh: '工作' },
       'worked': { ipa: '/wɜːrkt/', en: 'did a job (past of work)', zh: '工作了' },
       'wrong': { ipa: '/rɔːŋ/', en: 'not right', zh: '錯的' },
-      'zoom': { ipa: '/zuːm/', en: 'the sound of something moving very fast', zh: '咻（很快的聲音）' }
+      'zoom': { ipa: '/zuːm/', en: 'the sound of something moving very fast', zh: '咻（很快的聲音）', k: 1 }
     },
     quiz: [
       ['Where did the farmer sit to rest?', '農夫坐在哪裡休息？', [['by an old stump', '老樹樁旁邊'], ['in his house', '家裡'], ['on a cart', '推車上']], 0],
