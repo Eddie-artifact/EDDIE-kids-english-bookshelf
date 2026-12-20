@@ -3,5 +3,6 @@ window.BOOK_FILES = [
   "books/three-little-pigs.js",
   "books/tiger-fox.js",
   "books/little-red-riding-hood.js",
-  "books/farmer-and-hare.js"
+  "books/farmer-and-hare.js",
+  "books/six-blind-men.js"
 ];
