@@ -99,7 +99,7 @@ ${eyes}<path d="M-2 -64 q4 ${pose === 'sigh' ? 0 : 4} 8 0" stroke="#8c3b34" stro
     pics: {
       elephant: '🐘', king: '🤴', blind: '🧑‍🦯', men: '👥', man: '🧑', crowd: '👥', gift: '🎁', birthday: '🎂',
       touch: '✋', touched: '✋', feel: '✋', felt: '✋', hands: '🤲', pressed: '🤲', hugged: '🤗', pull: '🫳', push: '🫸',
-      trunk: '🐘', tusk: '🦷', tusks: '🦷', ear: '👂', leg: '🦵', legs: '🦵', side: '🐘', tail: '〰️',
+      trunk: '👃', tusk: '🦷', tusks: '🦷', ear: '👂', leg: '🦵', legs: '🦵', side: '🐘', tail: '〰️',
       snake: '🐍', spear: '🔱', fan: '🪭', tree: '🌳', wall: '🧱', rope: '🪢', wind: '🌬️',
       big: '🐘', giant: '🐘', huge: '🐘', long: '📏', tall: '📏', thin: '🪡', thick: '🪵', round: '⚪', flat: '📄', wide: '↔️',
       hard: '🪨', sharp: '📌', smooth: '🫧', strong: '💪', white: '⚪', wiggly: '〰️', flap: '🪽',

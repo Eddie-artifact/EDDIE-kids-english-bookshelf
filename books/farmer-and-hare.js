@@ -89,7 +89,7 @@ ${dz ? `<path d="M18 -30 l6 6 M24 -30 l-6 6" stroke="${INK}" stroke-width="2.2" 
       return { farm, tree, stump, bush, crops, farmer, hare, stars, cart, zzz };
     })(),
     pics: {
-      farmer: '🧑‍🌾', farmers: '🧑‍🌾', bear: '🐻', field: '🌾', hare: '🐇', stump: '🪵', tree: '🌳', sun: '☀️', hot: '🥵',
+      farmer: '🧑‍🌾', farmers: '🧑‍🌾', bear: '🐻', field: '🏞️', hare: '🐇', stump: '🪵', tree: '🌳', sun: '☀️', hot: '🥵',
       dig: '⛏️', hoe: '⛏️', bushes: '🌿', zoom: '💨', bump: '💥', dizzy: '😵', stars: '💫', lucky: '🍀', luck: '🍀',
       idea: '💡', night: '🌙', wait: '⏳', weeds: '🌱', plants: '🌱', plant: '🌱', dry: '🏜️', harvest: '🌾', grain: '🌾',
       carts: '🛒', food: '🍚', sad: '😢', happy: '😊', spring: '🌸', summer: '☀️', home: '🏠', fire: '🔥', smiled: '😄',

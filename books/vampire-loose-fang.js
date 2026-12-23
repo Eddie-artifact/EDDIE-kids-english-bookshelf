@@ -111,7 +111,7 @@ window.BOOKS = window.BOOKS || [];
     })(),
     pics: {
       vampire: '🧛', fang: '🦷', fangs: '🦷', castle: '🏰', night: '🌙', moon: '🌕', moonlight: '🌙', cape: '🦸', bat: '🦇', wings: '🦇',
-      loose: '🦷', wiggle: '〰️', pillow: '🛏️', bed: '🛏️', mirror: '🪞', grow: '🌱', growing: '🌱', brave: '💪', scared: '😨', scary: '😱',
+      loose: '🫨', wiggle: '〰️', pillow: '🛏️', bed: '🛏️', mirror: '🪞', grow: '🌱', growing: '🌱', brave: '💪', scared: '😨', scary: '😱',
       candle: '🕯️', cellar: '🏚️', stairs: '🪜', door: '🚪', shadow: '👤', eyes: '👀', coin: '🪙', juice: '🧃', berry: '🫐', glass: '🥤',
       dinner: '🍽️', sad: '😢', tear: '😢', cried: '😭', laughed: '😆', smile: '😊', smiled: '😊', hugged: '🤗', friend: '🤝', mom: '👩',
       sun: '☀️', sunrise: '🌅', star: '⭐', sparkly: '✨', shiny: '✨', tiny: '🤏', huge: '🐘', cold: '🥶', wind: '🌬️', whoosh: '💨',
