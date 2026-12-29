@@ -16,7 +16,7 @@ window.SITE_CONFIG = {
   },
   // 正式版
   'EDDIE-kids-english-bookshelf': {
-    goatcounter: '', // ← 正式版的統計代碼填在引號中間；還沒有就先留空
+    goatcounter: 'storyshelf-tw',
     feedback: 'https://docs.google.com/forms/d/e/1FAIpQLSdQ8cR4LD_P7oEMfTK_lyzzPg5QX23HZ8aFX7q3dZQBLibh3A/viewform'
   }
 };
