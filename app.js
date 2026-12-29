@@ -7,6 +7,13 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
 
+  // 最愛愛心：空心、實心是同一個圖形，只差填色（.hico，填色在 shelf-plus.css）
+  const HEART = '<svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5.2 15.4 2.5 12 2.5 8.4 2.5 5.6 4.700 3.500 7.300 3.500c1.900 0 3.700 1.100 4.700 2.900 1-1.800 2.800-2.900 4.700-2.900 2.600 0 4.800 2.100 4.800 4.900 0 3.600-2.700 7-9.500 12.100z"/></svg>';
+  const SHARE = '<svg class="hico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.8"/><circle cx="6" cy="12" r="2.8"/><circle cx="18" cy="19" r="2.8"/><path d="M8.5 10.6l7-4.2M8.5 13.4l7 4.2"/></svg>';
+
+  // 流量統計（extras.js；沒設定時什麼都不做）
+  const track = (...a) => { if (window.SiteExtras) SiteExtras.track(...a); };
+
   /* ---------- 中文輔助切換（整站共用，會記住） ---------- */
   function initCn() {
     const btn = $('cnBtn');
@@ -25,6 +32,102 @@
     const sync = () => { btn.setAttribute('aria-pressed', isFull()); btn.querySelector('b').textContent = isFull() ? 'Exit' : 'Full'; };
     btn.onclick = () => { try { isFull() ? exit.call(d) : req.call(el); } catch (e) {} };
     d.addEventListener('fullscreenchange', sync); d.addEventListener('webkitfullscreenchange', sync); sync();
+  }
+
+  /* ---------- 多 Profile 切換、編輯、頭像自選、刪除與備份 ---------- */
+  function initProfile() {
+    const btn = $('profBtn'), dlg = $('profDlg');
+    if (!btn || !window.UserStore) return;
+    // 頭像圖在 avatars.js；檔案沒載入時退回原本的 emoji
+    const AV = window.Avatars, AVATARS = AV ? AV.keys : ['🐻', '🐰', '🦊', '🐼', '🦁', '🐸', '🦄', '🐱', '🐶', '🦕'];
+    const avHtml = (a) => AV ? AV.html(a) : esc(a);
+    const avLabel = (a) => esc(AV ? AV.label(a) : a);
+    const syncBtn = () => { const p = UserStore.getActiveProfile(); btn.innerHTML = `${avHtml(p.avatar)} <b>${esc(p.name)}</b>`; };
+
+    let editId = null, pickedAv = AVATARS[0];
+    const renderDlg = () => {
+      if (!dlg) return;
+      const list = UserStore.getProfiles();
+      const cur = UserStore.getActiveProfile().id;
+      const editing = editId ? list.find((p) => p.id === editId) : null;
+      if (!editing) editId = null;
+
+      dlg.innerHTML = `<div class="wc">
+        <h3>Choose Reader <span class="cn">選擇小讀者</span></h3>
+        <div class="prof-list">${list.map((p) => `
+          <div class="prof-row">
+            <button class="chip ${p.id === cur ? 'on' : ''}" data-pid="${p.id}">${avHtml(p.avatar)} ${esc(p.name)}</button>
+            <button class="prof-act" data-edit="${p.id}" title="Edit 編輯" aria-label="Edit">✎</button>
+            ${list.length > 1 ? `<button class="prof-act del" data-del="${p.id}" title="Delete 刪除" aria-label="Delete">✕</button>` : ''}
+          </div>`).join('')}
+        </div>
+        <div class="sub-hd">${editing ? `Edit "${esc(editing.name)}" <span class="cn">編輯</span>` : 'Add Reader <span class="cn">新增小讀者</span>'}</div>
+        <div class="av-pick">${(AVATARS.includes(pickedAv) ? AVATARS : [...AVATARS, pickedAv]).map((a) =>
+          `<button type="button" class="av-opt ${a === pickedAv ? 'on' : ''}" data-av="${esc(a)}" aria-pressed="${a === pickedAv}" aria-label="${avLabel(a)}" title="${avLabel(a)}">${avHtml(a)}</button>`
+        ).join('')}</div>
+        <div class="prof-add">
+          <input id="profNameInput" value="${editing ? esc(editing.name) : ''}" placeholder="Name (e.g. Mia / 妹妹)">
+          <button id="saveProfBtn">${editing ? 'Save <span class="cn">儲存</span>' : '＋ Add <span class="cn">新增</span>'}</button>
+          ${editing ? '<button id="cancelEditBtn" class="cancel">Cancel <span class="cn">取消</span></button>' : ''}
+        </div>
+        <div class="prof-bk">
+          <button id="expBtn">Export <span class="cn">匯出紀錄</span></button>
+          <button id="impBtn">Import <span class="cn">匯入紀錄</span></button>
+        </div>
+        <button class="close" id="profClose">Close <span class="cn">關閉</span></button>
+      </div>`;
+
+      dlg.querySelectorAll('[data-pid]').forEach((b) => b.onclick = () => { UserStore.switchProfile(b.dataset.pid); dlg.close(); });
+      dlg.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => {
+        const p = list.find((x) => x.id === b.dataset.edit);
+        if (!p) return;
+        editId = p.id; pickedAv = p.avatar || AVATARS[0];
+        renderDlg();
+        $('profNameInput').focus();
+      });
+      dlg.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => {
+        const p = list.find((x) => x.id === b.dataset.del);
+        if (!p) return;
+        if (confirm(`Delete "${p.name}" and all reading records?\n確定要刪除「${p.name}」和所有閱讀紀錄嗎？`)) {
+          if (editId === p.id) editId = null;
+          UserStore.deleteProfile(p.id);
+          renderDlg();
+        }
+      });
+      dlg.querySelectorAll('[data-av]').forEach((b) => b.onclick = () => {
+        pickedAv = b.dataset.av;
+        dlg.querySelectorAll('[data-av]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+      });
+      $('saveProfBtn').onclick = () => {
+        const name = $('profNameInput').value.trim(); if (!name) return;
+        if (editId) {
+          UserStore.updateProfile(editId, name, pickedAv);
+          editId = null; pickedAv = AVATARS[UserStore.getProfiles().length % AVATARS.length];
+          renderDlg();
+        } else {
+          UserStore.addProfile(name, pickedAv);
+          dlg.close();
+        }
+      };
+      if ($('cancelEditBtn')) $('cancelEditBtn').onclick = () => {
+        editId = null; pickedAv = AVATARS[UserStore.getProfiles().length % AVATARS.length];
+        renderDlg();
+      };
+      $('expBtn').onclick = () => navigator.clipboard.writeText(UserStore.exportBackup()).then(() => alert('Backup copied! 已複製備份碼！'));
+      $('impBtn').onclick = () => { const s = prompt('Paste backup code / 請貼上備份碼：'); if (s) try { UserStore.importBackup(s); alert('Imported! 匯入成功！'); dlg.close(); } catch (e) { alert('Invalid backup code / 備份碼格式錯誤'); } };
+      $('profClose').onclick = () => dlg.close();
+    };
+
+    btn.onclick = () => {
+      if (!dlg) return;
+      editId = null;
+      pickedAv = AVATARS[UserStore.getProfiles().length % AVATARS.length];
+      renderDlg();
+      dlg.showModal();
+    };
+    if (dlg) dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    window.addEventListener('profilechange', syncBtn);
+    syncBtn();
   }
 
   /* ---------- 朗讀（瀏覽器內建語音，單一聲音） ---------- */
@@ -63,7 +166,7 @@
   const keyOf = (f) => f.split('/').pop().replace(/\.js$/, '');
   function loadOne(file, ok, miss) {
     const before = (window.BOOKS = window.BOOKS || []).length, s = document.createElement('script');
-    s.src = file;
+    s.src = file + '?v=' + Math.floor(Date.now() / 60000); // 避開 GitHub Pages 約 10 分鐘的快取
     s.onload = () => { const b = window.BOOKS[before]; if (b) { b.key = keyOf(file); ok(b); } else miss(); };
     s.onerror = miss;
     document.body.appendChild(s);
@@ -76,12 +179,9 @@
     const next = () => { if (i >= files.length) return done(window.BOOKS); loadOne(files[i++], next, next); };
     next();
   }
-  // 插圖：共用的 ART 加上這本書自己帶的角色（book.art）
   const artFor = (b) => Object.assign({}, window.ART, b.art || {});
-  // 影片：book.video 有寫就用；沒寫就找 videos/<同檔名>.mp4，找得到才顯示按鈕
   function hasVideo(b, cb) {
     const url = b.video || 'videos/' + b.key + '.mp4';
-    // 用 <video> 只讀檔頭來試：GitHub 網址和電腦上直接開檔（file://）都適用
     const v = document.createElement('video'); let done = false;
     const end = (ok) => { if (done) return; done = true; v.removeAttribute('src'); v.load(); if (ok) b.video = url; cb(ok); };
     v.preload = 'metadata'; v.muted = true;
@@ -99,6 +199,7 @@
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); shut(); });
     return (book) => {
       if (synth) synth.cancel();
+      track('video/' + book.key, '影片：' + (book.titleZh || book.title), true);
       $('vidTitle').textContent = book.title;
       miss.hidden = true; vid.hidden = false;
       vid.src = book.video;
@@ -109,31 +210,219 @@
   }
 
   /* ---------- 書櫃頁 ---------- */
+  // 封面畫不出來或格式不對的書只跳過那一本，不影響其他書
+  function canShow(b) {
+    try {
+      if (typeof b.cover(artFor(b)) !== 'string') throw new Error('cover 沒有回傳圖');
+      if (b.tags && !Array.isArray(b.tags)) throw new Error('tags 要是陣列');
+      return true;
+    } catch (e) { console.warn('[書櫃] 跳過 books/' + b.key + '.js：' + e.message); return false; }
+  }
   function shelf(books) {
+    books = books.filter(canShow).reverse(); // 書單是舊→新，書櫃改成新書排最前面（單字庫仍照上架順序）
     const openVideo = initVideo();
     const total = new Set();
     books.forEach((b) => Object.keys(b.dict || {}).forEach((w) => total.add(w)));
     $('wordCount').textContent = total.size;
-    $('shelf').innerHTML = books.map((b, i) => `
-      <article class="bk">
-        <div>${b.cover(artFor(b))}</div>
-        <div class="info">
-          <h2 class="btitle">${esc(b.title)}</h2>
-          <p class="zh cn">${esc(b.titleZh)}</p>
-          <div class="tags">${b.tags.concat([Object.keys(b.dict || {}).length + ' words']).map((t) => `<span>${esc(t)}</span>`).join('')}</div>
-          <div class="acts">
-            <a class="read" href="reader.html?book=${encodeURIComponent(b.key)}">Read <span class="cn">讀繪本</span></a>
-            <button class="watch" data-i="${i}" hidden>Watch <span class="cn">看影片</span></button>
-          </div>
-        </div>
-      </article>`).join('');
-    books.forEach((b, i) => hasVideo(b, (ok) => { if (ok) document.querySelector('.watch[data-i="' + i + '"]').hidden = false; }));
-    $('shelf').addEventListener('click', (e) => {
+
+    // 若某個標籤「所有書都有」或屬於頁數標籤（如 11 pages），不列入篩選與膠囊
+    const isPageTag = (t) => /^\d+\s*pages?$/i.test(String(t).trim());
+    const allTags = [...new Set(books.flatMap((b) => b.tags || []))]
+      .filter((t) => !isPageTag(t) && books.length > 1 && !books.every((b) => (b.tags || []).includes(t)));
+    const toArr = (v) => Array.isArray(v) ? v : (v ? [v] : []);
+    const metaOf = (b) => {
+      const base = b.meta || {}, over = (window.BOOK_META || {})[b.key] || (window.BOOK_META || {})[b.id] || {};
+      return {
+        age: toArr(over.age !== undefined ? over.age : base.age),
+        genre: toArr(over.genre !== undefined ? over.genre : base.genre)
+      };
+    };
+    const tax = window.SHELF_TAXONOMY || {};
+    const labelMap = (k) => Object.fromEntries((tax[k] || []).map((x) => [x.id, x]));
+    const ageLabels = labelMap('age'), genreLabels = labelMap('genre');
+    const isCn = () => document.body.classList.contains('cn');
+    const fmtOpt = (id, lm) => lm[id] ? `${esc(lm[id].en)} <span class="cn">${esc(lm[id].zh)}</span>` : esc(id);
+    const fmtPlain = (id, lm) => lm[id] ? (isCn() ? lm[id].zh : lm[id].en) : String(id);
+    const allAges = [...new Set([...(tax.age || []).map((x) => x.id), ...books.flatMap((b) => metaOf(b).age)])]
+      .filter((id) => books.some((b) => metaOf(b).age.includes(id)));
+    const allGenres = [...new Set([...(tax.genre || []).map((x) => x.id), ...books.flatMap((b) => metaOf(b).genre)])]
+      .filter((id) => books.some((b) => metaOf(b).genre.includes(id)));
+    const hasNoAge = books.some((b) => !metaOf(b).age.length);
+    const hasNoGenre = books.some((b) => !metaOf(b).genre.length);
+    const qs = new URLSearchParams(location.search);
+    let stFilter = 'all', ageFilter = qs.get('age') || 'all', genreFilter = qs.get('genre') || 'all', tagFilter = 'all';
+    const resetFilters = () => { stFilter = 'all'; ageFilter = 'all'; genreFilter = 'all'; tagFilter = 'all'; };
+    const selHtml = (labelEn, labelZh, dataKey, curVal, ids, lm, hasNone) => {
+      if (!ids.length && !hasNone) return '';
+      const cn = isCn();
+      const opts = `<option value="all"${curVal === 'all' ? ' selected' : ''}>${cn ? '全部' : 'All'}</option>`
+        + ids.map((id) => `<option value="${esc(id)}"${curVal === id ? ' selected' : ''}>${esc(lm ? fmtPlain(id, lm) : id)}</option>`).join('')
+        + (hasNone ? `<option value="__none__"${curVal === '__none__' ? ' selected' : ''}>${cn ? '未分類' : 'Other'}</option>` : '');
+      return `<label class="fsel ${curVal !== 'all' ? 'active' : ''}"><span class="fsel-lbl">${esc(labelEn)} <span class="cn">${esc(labelZh)}</span></span>`
+        + `<select data-filter="${dataKey}" aria-label="${esc(labelEn)}">${opts}</select></label>`;
+    };
+    const stItems = {
+      unread:   { id: 'unread',   en: 'Unread',      zh: '未讀' },
+      reading:  { id: 'reading',  en: 'Reading',     zh: '閱讀中' },
+      finished: { id: 'finished', en: 'Done',        zh: '已讀完' },
+      fav:      { id: 'fav',      en: '♥ Favorites', zh: '♥ 最愛' }
+    };
+    // 標籤選單：「閱讀中」由翻頁自動判斷，只在目前是閱讀中、或取消已讀完會回到閱讀中時才列出
+    const stOpts = (st) => [['unread', '○ Unread', '未讀'], ['reading', 'Reading', '閱讀中'], ['finished', '✓ Done', '已讀完']]
+      .filter(([v]) => v !== 'reading' || st.lastPage > 0)
+      .map(([v, en, zh]) => `<option value="${v}"${v === st.status ? ' selected' : ''}>${en}${isCn() ? ' ' + zh : ''}</option>`).join('');
+
+    const draw = () => {
+      const fb = $('filterBar');
+      const hasActive = stFilter !== 'all' || ageFilter !== 'all' || genreFilter !== 'all' || tagFilter !== 'all';
+      if (fb) {
+        fb.classList.add('fbar-1row');
+        fb.innerHTML = `<div class="fselects">`
+          + selHtml('Status', '狀態', 'st', stFilter, Object.keys(stItems), stItems, false)
+          + selHtml('Age', '年齡', 'age', ageFilter, allAges, ageLabels, hasNoAge)
+          + selHtml('Genre', '風格', 'genre', genreFilter, allGenres, genreLabels, hasNoGenre)
+          + (allTags.length ? selHtml('Tag', '標籤', 'tg', tagFilter, allTags, null, false) : '')
+          + (hasActive ? `<button type="button" class="freset" data-reset="1">↺ Reset <span class="cn">重設</span></button>` : '')
+          + `</div>`;
+      }
+
+      const list = books.filter((b) => {
+        const s = UserStore.getBookState(b.key);
+        const m = metaOf(b);
+        if (stFilter === 'fav' && !s.isFavorite) return false;
+        if (['unread', 'reading', 'finished'].includes(stFilter) && s.status !== stFilter) return false;
+        if (ageFilter === '__none__' && m.age.length) return false;
+        if (ageFilter !== 'all' && ageFilter !== '__none__' && !m.age.includes(ageFilter)) return false;
+        if (genreFilter === '__none__' && m.genre.length) return false;
+        if (genreFilter !== 'all' && genreFilter !== '__none__' && !m.genre.includes(genreFilter)) return false;
+        if (tagFilter !== 'all' && !(b.tags || []).includes(tagFilter)) return false;
+        return true;
+      });
+      $('shelf').innerHTML = list.length ? list.map((b) => {
+        const i = books.indexOf(b), s = UserStore.getBookState(b.key), m = metaOf(b);
+        const metaHtml = m.age.map((id) => `<span class="mtag mtag-age">${fmtOpt(id, ageLabels)}</span>`).join('')
+          + m.genre.map((id) => `<span class="mtag mtag-genre">${fmtOpt(id, genreLabels)}</span>`).join('');
+        const extraTags = (b.tags || []).filter((t) => allTags.includes(t))
+          .map((t) => `<span>${esc(t)}</span>`).join('');
+        const pageTag = (b.tags || []).find((t) => isPageTag(t));
+        const pageNum = pageTag ? pageTag.match(/\d+/)[0] : (b.pages || []).length;
+        const wordNum = Object.keys(b.dict || {}).length;
+        const metaLine = [pageNum ? `${pageNum} pages` : '', `${wordNum} words`].filter(Boolean).join(' · ');
+        return `<article class="bk">
+          <div class="cov">${b.cover(artFor(b))}<select class="st-badge ${s.status}" data-status="${esc(b.key)}" aria-label="Reading status 閱讀狀態">${stOpts(s)}</select></div>
+          <div class="info">
+            <div class="trow"><h2 class="btitle">${esc(b.title)}</h2><button class="share-ico" data-share="${esc(b.key)}" aria-label="Share 分享">${SHARE}</button><button class="fav-ico ${s.isFavorite ? 'on' : ''}" data-fav="${esc(b.key)}" aria-pressed="${!!s.isFavorite}" aria-label="Favorite 最愛">${HEART}</button></div><p class="zh cn">${esc(b.titleZh)}</p>
+            ${(metaHtml || extraTags) ? `<div class="tags">${metaHtml}${extraTags}</div>` : ''}
+            <p class="meta-line">${esc(metaLine)}</p>
+            <div class="acts"><a class="read" href="reader.html?book=${encodeURIComponent(b.key)}">${s.status === 'reading' ? 'Continue <span class="cn">繼續讀</span>' : 'Read <span class="cn">讀繪本</span>'}</a>
+            <button class="watch" data-i="${i}" ${b.video ? '' : 'hidden'}>Watch <span class="cn">看影片</span></button></div>
+          </div></article>`;
+      }).join('') : '<p class="empty">No books in this category yet. <span class="cn">這個分類目前沒有繪本。</span> <button type="button" class="freset" data-reset="1">↺ Reset <span class="cn">重設篩選</span></button></p>';
+    };
+
+    if ($('filterBar')) {
+      $('filterBar').onclick = (e) => {
+        if (e.target.closest('[data-reset]')) { resetFilters(); draw(); }
+      };
+      $('filterBar').onchange = (e) => {
+        const sel = e.target.closest('select[data-filter]'); if (!sel) return;
+        const k = sel.dataset.filter;
+        if (k === 'st') stFilter = sel.value;
+        if (k === 'age') ageFilter = sel.value;
+        if (k === 'genre') genreFilter = sel.value;
+        if (k === 'tg') tagFilter = sel.value;
+        draw();
+      };
+    }
+    $('shelf').onclick = (e) => {
+      if (e.target.closest('[data-reset]')) { resetFilters(); draw(); return; }
+      const f = e.target.closest('.fav-ico'); if (f) { UserStore.toggleFavorite(f.dataset.fav); draw(); return; }
+      const sh = e.target.closest('.share-ico'); if (sh) { shareBook(books.find((b) => b.key === sh.dataset.share)); return; }
       const w = e.target.closest('.watch'); if (w) openVideo(books[+w.dataset.i]);
-    });
+    };
+    $('shelf').onchange = (e) => {
+      const d = e.target.closest('.st-badge'); if (d) { d.value === 'reading' ? UserStore.toggleFinished(d.dataset.status) : UserStore.setStatus(d.dataset.status, d.value); draw(); }
+    };
+    let lastCn = isCn();
+    if (window.MutationObserver) {
+      new MutationObserver(() => {
+        const now = isCn();
+        if (now !== lastCn) { lastCn = now; draw(); }
+      }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
+    window.addEventListener('profilechange', draw);
+    draw();
+    books.forEach((b, i) => hasVideo(b, (ok) => { if (ok) { const btn = document.querySelector(`.watch[data-i="${i}"]`); if (btn) btn.hidden = false; } }));
   }
 
-  /* ---------- 單字庫頁（words.html）：全書櫃去重複的單字、各書統計、篩選、點字就念 ---------- */
+  // 分享單本書的連結：手機、平板開系統分享選單；電腦（含觸控筆電）直接複製連結，因為 Windows 的分享面板常打不開
+  const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // iPad 會自稱 Mac
+  function shareBook(b) {
+    const url = new URL('reader.html?book=' + encodeURIComponent(b.key), location.href).href;
+    if (IS_MOBILE && navigator.share) navigator.share({ title: b.title, url }).catch((e) => { if (e.name !== 'AbortError') copyLink(url); });
+    else copyLink(url);
+  }
+  async function copyLink(url) {
+    try { await navigator.clipboard.writeText(url); toast('✓ Link copied 已複製連結，可直接貼上'); }
+    catch (e) { prompt('Copy this link 請複製連結', url); }
+  }
+  let toastTimer;
+  function toast(text) {
+    let t = $('toast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'toast'; t.setAttribute('role', 'status');
+      t.style.cssText = 'position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;width:max-content;max-width:calc(100vw - 24px);padding:12px 20px;border-radius:999px;background:#17432c;color:#fff;border:2px solid #fff;box-shadow:0 4px 16px rgba(0,0,0,.3);font-size:16px;font-weight:700;pointer-events:none';
+      document.body.appendChild(t);
+    }
+    t.textContent = text; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2500);
+  }
+
+  /* ---------- 🔔 最新消息：news.js 由 GitHub Actions 自動產生，公告寫在 news-notes.txt ---------- */
+  function initNews(books) {
+    const btn = $('newsBtn'), dot = $('newsDot'), dlg = $('newsDlg');
+    if (!btn || !dlg) return;
+    const byKey = Object.fromEntries(books.map((b) => [b.key, b]));
+    const list = (window.SITE_NEWS || []).filter((n) => n.text || byKey[n.book]);
+    // 看過的紀錄單獨存，不碰小讀者資料。since：第一次來的那天，更早的消息不亮紅點
+    let seen = null;
+    try { seen = JSON.parse(store.get('shelf-news', 'null')); } catch (e) {}
+    if (!seen || !Array.isArray(seen.ids)) seen = null;
+    const markSeen = () => {
+      const ids = [...new Set([...list.map((n) => n.id), ...(seen ? seen.ids : [])])].slice(0, 60);
+      seen = { since: seen ? seen.since : (list[0] ? list[0].date : ''), ids };
+      store.set('shelf-news', JSON.stringify(seen));
+    };
+    if (!seen) markSeen();
+    const isNew = (n) => n.date >= seen.since && !seen.ids.includes(n.id);
+    const sync = () => {
+      const c = list.filter(isNew).length;
+      dot.hidden = !c;
+      btn.setAttribute('aria-label', c ? `News 最新消息（${c} 則未讀）` : 'News 最新消息');
+    };
+    const label = (k) => k.includes('book') ? (k.includes('video') ? 'New book + video 新書＋影片' : 'New book 新書')
+      : k.includes('video') ? 'New video 新影片' : k.includes('update') ? 'Updated 內容更新' : 'Video updated 影片更新';
+    const row = (n) => {
+      const [y, m, d] = n.date.split('-'), b = byKey[n.book], k = n.kinds || [];
+      const day = (+y === new Date().getFullYear() ? '' : y + '/') + +m + '/' + +d;
+      const head = `<span class="news-hd"><span class="news-tag${n.text ? ' memo' : ''}">${n.text ? 'Notice 公告' : label(k)}</span><time datetime="${esc(n.date)}">${day}</time>${isNew(n) ? '<i class="news-new" role="img" aria-label="Unread 未讀"></i>' : ''}</span>`;
+      if (n.text) return `<li><div class="news-it">${head}<span class="news-tx">${esc(n.text)}</span></div></li>`;
+      const video = !k.includes('book') && !k.includes('update'); // 只有影片的消息：直接開影片
+      return `<li><a class="news-it" href="reader.html?book=${encodeURIComponent(n.book)}${video ? '#video' : ''}">${head}<span class="news-tx"><b>${esc(b.title)}</b><br>${esc(b.titleZh || '')}</span></a></li>`;
+    };
+    btn.onclick = () => {
+      dlg.innerHTML = `<div class="news-top"><h3>🔔 News 最新消息</h3><button class="close" id="newsClose">Close 關閉</button></div>`
+        + (list.length ? `<ul class="news-list">${list.map(row).join('')}</ul>` : '<p class="news-none">No news yet. 目前沒有新消息。</p>');
+      $('newsClose').onclick = () => dlg.close();
+      dlg.showModal();
+      markSeen(); sync();
+    };
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    sync();
+  }
+
+  /* ---------- 單字庫頁（words.html） ---------- */
   function words(books) {
     const pics = Object.assign({}, window.PICS || {}), all = {}, seen = new Set();
     books.forEach((b) => Object.assign(pics, b.pics || {}));
@@ -173,19 +462,26 @@
   function reader(books) {
     const id = new URLSearchParams(location.search).get('book');
     const B = books.find((b) => b.key === id || b.id === id) || books[0];
-    if (!B) { $('title').textContent = 'Book not found'; return; }
+    if (!B) { // 書已刪除，或離線且沒存過：只留說明和回書櫃按鈕
+      document.title = $('title').textContent = 'Book not found 找不到這本書';
+      document.querySelectorAll('.band .wrap > :not(.rhead), #stBar, #favBtn, body > section').forEach((el) => { el.style.display = 'none'; });
+      const p = document.createElement('p');
+      p.style.cssText = 'margin:16px 0 24px;color:#fff';
+      p.innerHTML = 'It may have been removed, or you are offline.<br>這本書可能已下架，或目前沒有網路。<br><br><a class="toolbtn" style="display:inline-flex;min-height:48px;text-decoration:none" href="index.html">← Back to shelf 回書櫃</a>';
+      document.querySelector('.rhead').after(p);
+      return;
+    }
     document.title = B.title;
+    track('book/' + B.key, '繪本：' + (B.titleZh || B.title));
     $('title').textContent = B.title;
     $('titleZh').textContent = B.titleZh;
     const openVideo = initVideo(), A = artFor(B);
     let lv = +store.get('shelf-lv', '0'), cur = 0, auto = false;
 
-    // 角色圖例
     $('who').innerHTML = '<span>Plain text = narrator <span class="cn">一般字＝旁白</span></span>' +
       Object.values(B.cast || {}).map((c) => `<span><b style="color:${esc(c.color)}">${esc(c.en)}</b> <span class="cn">${esc(c.zh)}</span></span>`).join('');
     document.querySelector('style#cast').textContent = Object.entries(B.cast || {}).map(([k, c]) => `.sg.${k}{color:${c.color};font-weight:700}`).join('');
 
-    // 頁面
     const pages = $('pages'), dots = $('dots');
     pages.innerHTML = B.pages.map((p, i) => `<article class="pg" id="pg${i}" aria-label="Page ${i + 1}">
       <div class="art">${p.art(A)}</div>
@@ -211,10 +507,21 @@
       $('slowBtn').setAttribute('aria-pressed', slow);
     }
     function go(i) { i = Math.max(0, Math.min(B.pages.length - 1, i)); $('pg' + i).scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' }); }
+    function jump(i) { const p = $('pg' + i); pages.scrollTo({ left: pages.scrollLeft + p.getBoundingClientRect().left - pages.getBoundingClientRect().left, behavior: 'instant' }); mark(i); }
+    function syncSt() {
+      const now = $('stNow'), btn = $('doneBtn'); if (!now || !btn) return;
+      const st = UserStore.getBookState(B.key).status, done = st === 'finished';
+      now.hidden = done; now.className = 'stnow ' + st;
+      now.innerHTML = st === 'reading' ? 'Reading <span class="cn">閱讀中</span>' : '○ Unread <span class="cn">未讀</span>';
+      btn.setAttribute('aria-pressed', done);
+      btn.innerHTML = done ? '✓ Done <span class="cn">已讀完</span>' : 'Mark as done <span class="cn">標記已讀完</span>';
+    }
     function mark(i) {
       cur = i;
       dots.querySelectorAll('.dot').forEach((d, k) => d.classList.toggle('on', k === i));
+      if ($('first')) $('first').disabled = i === 0;
       $('prev').disabled = i === 0; $('next').disabled = i === B.pages.length - 1;
+      if (window.UserStore) { UserStore.saveProgress(B.key, i); syncSt(); }
     }
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) mark(+e.target.id.slice(2)); }), { root: pages, threshold: 0.6 });
     B.pages.forEach((_, i) => io.observe($('pg' + i)));
@@ -225,7 +532,6 @@
       } });
     }
 
-    // 字卡
     const dlg = $('wordDlg');
     function lookup(w) {
       const k = w.toLowerCase(), d = B.dict || {};
@@ -261,6 +567,7 @@
       if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); }
       if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); }
     });
+    if ($('first')) $('first').onclick = () => { stopAuto(); if (synth) synth.cancel(); jump(0); };
     $('prev').onclick = () => go(cur - 1); $('next').onclick = () => go(cur + 1);
     $('lv0').onclick = () => { lv = 0; store.set('shelf-lv', '0'); renderText(); };
     $('lv1').onclick = () => { lv = 1; store.set('shelf-lv', '1'); renderText(); };
@@ -269,14 +576,13 @@
       if (auto) { stopAuto(); if (synth) synth.cancel(); return; }
       auto = true; $('allBtn').setAttribute('aria-pressed', true); $('allBtn').textContent = '■ Stop'; readPage(cur);
     };
-    hasVideo(B, (ok) => { if (ok) { $('vidBtn').hidden = false; $('vidBtn').onclick = () => { stopAuto(); openVideo(B); }; } });
+    hasVideo(B, (ok) => { if (ok) { $('vidBtn').hidden = false; $('vidBtn').onclick = () => { stopAuto(); openVideo(B); };
+      if (location.hash === '#video') { history.replaceState(null, '', location.pathname + location.search); openVideo(B); } } }); // 從 🔔 新影片點進來
 
-    // 單字卡（k:1 的重點字）
     const keys = Object.entries(B.dict || {}).filter(([, d]) => d.k);
     $('cards').innerHTML = keys.map(([w, d]) => `<button class="card" data-w="${esc(w)}">${picFor(w) ? `<span class="pic" aria-hidden="true">${picFor(w)}</span>` : ''}<span class="word">${esc(w)}</span><span class="ipa">${esc(d.ipa)}</span><span class="m">${esc(d.en)}</span><span class="m cn">${esc(d.zh)}</span></button>`).join('');
     $('cards').onclick = (e) => { const c = e.target.closest('.card'); if (c) wordCard(c.dataset.w); };
 
-    // 測驗
     const right = new Set();
     $('qs').innerHTML = (B.quiz || []).map((q, i) => `<div class="q"><p>${i + 1}. ${esc(q[0])}<span class="cn">${esc(q[1])}</span></p><div class="opts">${q[2].map((o, k) => `<button data-q="${i}" data-k="${k}">${esc(o[0])}<span class="cn">${esc(o[1])}</span></button>`).join('')}</div></div>`).join('');
     $('qs').onclick = (e) => {
@@ -286,16 +592,30 @@
       $('score').textContent = right.size === B.quiz.length ? 'All correct! 全部答對！' : `${right.size} / ${B.quiz.length}`;
     };
 
-    // 家長計畫
     $('plan').innerHTML = (B.plan || []).map((d) => `<div class="step"><b>${esc(d[0])}</b><p>${esc(d[1])}</p></div>`).join('');
 
-    renderText(); mark(0);
+    const favBtn = $('favBtn');
+    if ($('doneBtn')) $('doneBtn').onclick = () => { UserStore.toggleFinished(B.key); syncSt(); };
+    if (favBtn && window.UserStore) {
+      const syncFav = (on) => { favBtn.setAttribute('aria-pressed', on); favBtn.innerHTML = `${HEART} <b>Fav</b> <span class="cn">最愛</span>`; };
+      syncFav(UserStore.getBookState(B.key).isFavorite);
+      favBtn.onclick = () => syncFav(UserStore.toggleFavorite(B.key));
+    }
+
+    renderText();
+    const st = window.UserStore ? UserStore.getBookState(B.key) : null;
+    if (st && st.status === 'reading' && st.lastPage > 0 && st.lastPage < B.pages.length) jump(st.lastPage);
+    else mark(0);
   }
 
   /* ---------- 啟動 ---------- */
-  initCn(); initFull();
+  // 用瀏覽器「上一頁」回來時，重新讀取最新的閱讀狀態
+  window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  initCn(); initFull(); initProfile();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
   const page = document.body.dataset.page, isReader = page === 'reader', want = new URLSearchParams(location.search).get('book');
   loadBooks(isReader && /^[\w-]+$/.test(want || '') ? want : null, (books) => {
-    if (isReader) reader(books); else if (page === 'words') words(books); else shelf(books);
+    if (!isReader) track(page === 'words' ? 'words' : 'shelf', page === 'words' ? '單字庫' : '書櫃首頁');
+    if (isReader) reader(books); else if (page === 'words') words(books); else { shelf(books); initNews(books.filter(canShow)); }
   });
 })();
