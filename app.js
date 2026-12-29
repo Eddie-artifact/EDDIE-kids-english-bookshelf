@@ -281,7 +281,6 @@
           + selHtml('Status', '狀態', 'st', stFilter, Object.keys(stItems), stItems, false)
           + selHtml('Age', '年齡', 'age', ageFilter, allAges, ageLabels, hasNoAge)
           + selHtml('Genre', '風格', 'genre', genreFilter, allGenres, genreLabels, hasNoGenre)
-          + (allTags.some((t) => books.filter((b) => (b.tags || []).includes(t)).length >= 3) ? selHtml('Tag', '標籤', 'tg', tagFilter, allTags, null, false) : '')
           + (hasActive ? `<button type="button" class="freset" data-reset="1">↺ Reset <span class="cn">重設</span></button>` : '')
           + `</div>`;
       }
