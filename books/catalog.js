@@ -6,7 +6,6 @@ window.BOOK_FILES = [
   "books/farmer-and-hare.js",
   "books/six-blind-men.js",
   "books/vampire-loose-fang.js",
-  "books/library-vampire-mystery.js",
   "books/sleepy-little-cloud.js",
   "books/trust-your-feet.js",
   "books/who-painted-my-tree.js"
