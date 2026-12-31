@@ -56,7 +56,7 @@
         <h3>Choose Reader <span class="cn">選擇小讀者</span></h3>
         <div class="prof-list">${list.map((p) => `
           <div class="prof-row">
-            <button class="chip ${p.id === cur ? 'on' : ''}" data-pid="${p.id}">${avHtml(p.avatar)} ${esc(p.name)}</button>
+            <button class="chip ${p.id === cur ? 'on' : ''}" data-pid="${p.id}">${avHtml(p.avatar)} ${esc(p.name)}<span class="prof-n">🏅 ${UserStore.countFinished(p.id, shelfKeys())} <span class="cn">本讀完</span></span></button>
             <button class="prof-act" data-edit="${p.id}" title="Edit 編輯" aria-label="Edit">✎</button>
             ${list.length > 1 ? `<button class="prof-act del" data-del="${p.id}" title="Delete 刪除" aria-label="Delete">✕</button>` : ''}
           </div>`).join('')}
@@ -164,9 +164,10 @@
 
   /* ---------- 載入書本資料：books/catalog.js 由 GitHub Actions 自動產生（依上架時間排序）---------- */
   const keyOf = (f) => f.split('/').pop().replace(/\.js$/, '');
+  const bookUrl = (file) => file + '?v=' + Math.floor(Date.now() / 60000); // 避開 GitHub Pages 約 10 分鐘的快取
   function loadOne(file, ok, miss) {
     const before = (window.BOOKS = window.BOOKS || []).length, s = document.createElement('script');
-    s.src = file + '?v=' + Math.floor(Date.now() / 60000); // 避開 GitHub Pages 約 10 分鐘的快取
+    s.src = bookUrl(file);
     s.onload = () => { const b = window.BOOKS[before]; if (b) { b.key = keyOf(file); ok(b); } else miss(); };
     s.onerror = miss;
     document.body.appendChild(s);
@@ -175,11 +176,21 @@
   function loadBooks(only, done) {
     window.BOOKS = window.BOOKS || [];
     if (only) return loadOne('books/' + only + '.js', () => done(window.BOOKS), () => done(window.BOOKS));
+    // 所有書同時下載（一本一本排隊的話，書越多越慢）；async = false 讓瀏覽器仍照書單順序執行
     const files = window.BOOK_FILES || [];
-    let i = 0;
-    const next = () => { if (i >= files.length) return done(window.BOOKS); loadOne(files[i++], next, next); };
-    next();
+    let left = files.length, n = window.BOOKS.length;
+    if (!left) return done(window.BOOKS);
+    const end = () => { if (!--left) done(window.BOOKS); };
+    files.forEach((file) => {
+      const s = document.createElement('script');
+      s.async = false; s.src = bookUrl(file);
+      s.onload = () => { const b = window.BOOKS[n]; if (b) b.key = keyOf(file); n = window.BOOKS.length; end(); }; // 執行完一本就觸發，才輪到下一本
+      s.onerror = end;
+      document.body.appendChild(s);
+    });
   }
+  // 目前書櫃上的書（已下架的書不算進「讀完幾本」）
+  const shelfKeys = () => (window.BOOK_FILES || []).map(keyOf);
   const artFor = (b) => Object.assign({}, window.ART, b.art || {});
   function hasVideo(b, cb) {
     const url = b.video || 'videos/' + b.key + '.mp4';
@@ -260,7 +271,7 @@
     } catch (e) { console.warn('[書櫃] 跳過 books/' + b.key + '.js：' + e.message); return false; }
   }
   function shelf(books) {
-    books = groupSeries(books.filter(canShow).reverse()); // 書單是舊→新，書櫃改成新書排最前面、同系列照集數排（單字庫仍照上架順序）
+    books = groupSeries(books.filter(canShow).reverse()); // 書單是舊→新，書櫃改成新書排最前面、同系列照集數排（單字查詢仍照上架順序）
     const openVideo = initVideo();
     const total = new Set();
     books.forEach((b) => Object.keys(b.dict || {}).forEach((w) => total.add(w)));
@@ -311,6 +322,21 @@
     const stOpts = (st) => [['unread', '○ Unread', '未讀'], ['reading', 'Reading', '閱讀中'], ['finished', '✓ Done', '已讀完']]
       .filter(([v]) => v !== 'reading' || st.lastPage > 0)
       .map(([v, en, zh]) => `<option value="${v}"${v === st.status ? ' selected' : ''}>${en}${isCn() ? ' ' + zh : ''}</option>`).join('');
+
+    // 🏅 讀完幾本：頂列的獎章按鈕（index.html），點開看貼紙（貼紙＝讀完那本書的封面）
+    const achBtn = $('achBtn'), achDlg = $('achDlg');
+    const doneBooks = () => books.filter((b) => UserStore.getBookState(b.key).status === 'finished');
+    if (achBtn && achDlg) {
+      achBtn.onclick = () => {
+        const L = doneBooks(), left = books.length - L.length;
+        achDlg.innerHTML = `<div class="news-top"><h3>🏅 ${esc(UserStore.getActiveProfile().name)} · ${L.length} / ${books.length} <span class="cn">已讀完 ${L.length} 本</span></h3><button class="close" id="achClose">Close <span class="cn">關閉</span></button></div>
+          <div class="ach-body"><div class="stickers">${L.map((b) => `<a class="sticker" href="reader.html?book=${encodeURIComponent(b.key)}"><span class="stk-pic">${b.cover(artFor(b))}</span><b>${esc(b.title)}</b><span class="cn">${esc(b.titleZh || '')}</span></a>`).join('')}${left ? '<span class="sticker next"><span class="stk-pic">?</span><b>Next one</b><span class="cn">下一張</span></span>' : ''}</div>
+          <p class="note">${left ? `${left} more to read. <span class="cn">還有 ${left} 本等你讀。</span><br>Tap “Mark as done” in the book to get its sticker. <span class="cn">讀完後在書裡按「標記已讀完」，就會得到貼紙。</span>` : 'You read them all! <span class="cn">全部讀完了，太厲害了！</span>'}</p></div>`;
+        $('achClose').onclick = () => achDlg.close();
+        achDlg.showModal();
+      };
+      achDlg.addEventListener('click', (e) => { if (e.target === achDlg) achDlg.close(); });
+    }
 
     const draw = () => {
       const fb = $('filterBar');
@@ -464,40 +490,165 @@
     sync();
   }
 
-  /* ---------- 單字庫頁（words.html） ---------- */
+  /* ---------- 單字共用：字典原形與圖示 ---------- */
+  const own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+  function dictKey(b, w) {
+    const k = w.toLowerCase(), d = b.dict || {};
+    return [k, k.replace(/'s$/, ''), k.replace(/s$/, ''), k.replace(/ed$/, ''), k.replace(/ing$/, '')].find((t) => own(d, t)) || '';
+  }
+  function picIn(b, w) {
+    const P = Object.assign({}, window.PICS || {}, (b && b.pics) || {}), k = w.toLowerCase();
+    const t = [k, k.replace(/'s$/, ''), k.replace(/s$/, ''), k.replace(/es$/, ''), k.replace(/ed$/, ''), k.replace(/d$/, ''), k.replace(/ing$/, '')].find((x) => own(P, x));
+    return t ? P[t] : '';
+  }
+
+  /* ---------- 單字遊戲頁（words.html）：小遊戲、我的單字、給爸媽查單字 ---------- */
   function words(books) {
-    const pics = Object.assign({}, window.PICS || {}), all = {}, seen = new Set();
-    books.forEach((b) => Object.assign(pics, b.pics || {}));
-    const picOf = (w) => { for (const t of [w, w.replace(/'s$/, ''), w.replace(/s$/, ''), w.replace(/es$/, ''), w.replace(/ed$/, ''), w.replace(/d$/, ''), w.replace(/ing$/, '')]) if (pics[t]) return pics[t]; return ''; };
-    const rows = books.map((b, i) => {
-      const ks = Object.keys(b.dict || {}).map((w) => w.toLowerCase()); let nw = 0;
-      ks.forEach((k) => { const d = b.dict[Object.keys(b.dict).find((x) => x.toLowerCase() === k)];
-        const e = all[k] || (all[k] = { w: k, d, books: [], first: i, key: false }); if (!e.books.includes(i)) e.books.push(i); if (d.k) e.key = true;
-        if (!seen.has(k)) { seen.add(k); nw++; } });
-      return { b, pages: (b.pages || []).length, uniq: ks.length, nw, rep: ks.length - nw };
-    });
-    const list = Object.values(all);
-    $('stWords').textContent = list.length; $('stBooks').textContent = books.length; $('stShared').textContent = list.filter((e) => e.books.length > 1).length;
-    $('wbBook').innerHTML = '<option value="-1">All books 全部書（' + list.length + ' 字）</option>' + rows.map((r, i) => `<option value="${i}">${esc(r.b.title)} ${esc(r.b.titleZh)}（${r.uniq} 字・新 ${r.nw}）</option>`).join('');
-    let book = -1, mode = 'all', sort = 'az', q = '', slow = true;
-    const draw = () => {
-      let L = list.filter((e) => book < 0 || e.books.includes(book));
-      if (mode === 'new') L = L.filter((e) => book < 0 ? e.books.length === 1 : e.first === book);
-      if (mode === 'shared') L = L.filter((e) => e.books.length > 1);
-      if (mode === 'icons') L = L.filter((e) => picOf(e.w));
-      if (mode === 'key') L = L.filter((e) => e.key);
-      if (q) L = L.filter((e) => e.w.includes(q) || (e.d.zh || '').includes(q));
-      L.sort(sort === 'za' ? (a, b) => b.w.localeCompare(a.w) : sort === 'shared' ? (a, b) => b.books.length - a.books.length || a.w.localeCompare(b.w) : sort === 'book' ? (a, b) => a.first - b.first || a.w.localeCompare(b.w) : (a, b) => a.w.localeCompare(b.w));
-      $('wbCount').textContent = L.length;
-      $('wbGrid').innerHTML = L.map((e) => { const pic = picOf(e.w); return `<button class="card wb" data-w="${esc(e.w)}">${pic ? `<span class="pic" aria-hidden="true">${pic}</span>` : '<span class="pic none" aria-hidden="true"></span>'}<span class="word">${esc(e.w)}</span><span class="ipa">${esc(e.d.ipa || '')}</span><span class="m">${esc(e.d.en || '')}</span><span class="m cn">${esc(e.d.zh || '')}</span><span class="nb">${e.books.length} ${e.books.length > 1 ? 'books' : 'book'}</span>${e.key ? '<span class="star" title="Key word">★</span>' : ''}</button>`; }).join('');
+    const ROUND = 5, CHOICES = 4;
+    const byKey = Object.fromEntries(books.map((b) => [b.key, b]));
+    const entry = (b, w) => ({ w, d: b.dict[w], pic: picIn(b, w), b });
+    // 收藏的字：先用收藏時那本書的解釋；書下架了就找別本，都沒有仍保留這個字
+    const resolve = (s) => {
+      const b = [byKey[s.book], ...books].find((x) => x && own(x.dict, s.w));
+      return b ? entry(b, s.w) : { w: s.w, d: {}, pic: picIn(null, s.w), b: null };
     };
-    $('wbBook').onchange = (e) => { book = +e.target.value; draw(); };
-    $('wbSort').onchange = (e) => { sort = e.target.value; draw(); };
-    $('wbModes').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; mode = c.dataset.m; $('wbModes').querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); draw(); };
-    $('wbSpeed').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; slow = c.dataset.s === 'slow'; $('wbSpeed').querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); };
-    $('wbQ').oninput = (e) => { q = e.target.value.trim().toLowerCase(); draw(); };
-    $('wbGrid').onclick = (e) => { const c = e.target.closest('.card'); if (!c) return; say(c.dataset.w, { rate: slow ? 0.55 : 0.85 }); c.classList.add('said'); setTimeout(() => c.classList.remove('said'), 700); };
-    draw();
+    const allKeys = books.flatMap((b) => Object.keys(b.dict || {}).filter((w) => b.dict[w].k).map((w) => entry(b, w)));
+    const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+    /* 題庫：這個小讀者讀過的書的重點字（還在讀的書只考讀到的那幾頁），加上收藏的字 */
+    function pool() {
+      const m = new Map();
+      books.forEach((b) => {
+        const st = UserStore.getBookState(b.key);
+        if (st.status === 'unread') return;
+        const pages = st.status === 'finished' ? null : (b.pages || []).slice(0, st.lastPage + 1);
+        const met = pages && new Set(pages.flatMap((p) => [...p.e, ...p.c]).flatMap((s) => s[1].toLowerCase().match(/[a-z']+/g) || []));
+        Object.keys(b.dict || {}).forEach((w) => { if (b.dict[w].k && (!met || met.has(w)) && !m.has(w)) m.set(w, entry(b, w)); });
+      });
+      UserStore.getSavedWords().forEach((s) => { if (!m.has(s.w)) m.set(s.w, resolve(s)); });
+      return m;
+    }
+    /* 選項不能聽起來一樣，也不能只差字尾（smile / smiles） */
+    const SAME_SOUND = ['sea see', 'hare hair', 'tail tale', 'wood would', 'one won', 'two to too', 'there their', 'no know', 'son sun', 'i eye', 'for four', 'be bee', 'blew blue', 'by bye buy', 'right write', 'here hear', 'which witch', 'red read', 'deer dear', 'night knight', 'wait weight', 'whole hole', 'road rode', 'flower flour', 'our hour', 'new knew', 'made maid', 'rose rows', 'ate eight', 'threw through'].map((x) => x.split(' '));
+    const alike = (a, b) => a === b || (a.length > 2 && b.startsWith(a)) || (b.length > 2 && a.startsWith(b)) || (a.length > 3 && a.slice(0, 4) === b.slice(0, 4))
+      || SAME_SOUND.some((g) => g.includes(a) && g.includes(b));
+
+    function makeRound() {
+      const P = pool(), last = UserStore.getLastRound();
+      const inPool = (list) => shuffle(list.filter((w) => P.has(w)));
+      const saved = UserStore.getSavedWords().map((s) => s.w), rest = [...P.keys()];
+      const order = [...new Set([...inPool(UserStore.getMissedWords()).slice(0, 3), ...inPool(saved.filter((w) => !last.includes(w))).slice(0, 2),
+        ...inPool(rest.filter((w) => !last.includes(w))), ...inPool(rest)])].slice(0, ROUND);
+      UserStore.startRound(order);
+      return shuffle(order).map((w) => {
+        const t = P.get(w), opts = [t];
+        for (const c of [...shuffle([...P.values()]), ...shuffle(allKeys)]) {
+          if (opts.length >= CHOICES) break;
+          if (!opts.some((o) => alike(o.w, c.w))) opts.push(c);
+        }
+        return { t, opts: shuffle(opts) };
+      });
+    }
+
+    /* ---------- 小遊戲 ---------- */
+    const box = $('gameBox');
+    let R = [], at = 0, firstTry = [];
+    const play = () => say(R[at].t.w, { rate: slow ? 0.6 : 0.85 });
+    const starBtn = (w, book) => { const on = UserStore.isWordSaved(w); return `<button class="starbtn" data-star="${esc(w)}" data-book="${esc(book || '')}" aria-pressed="${on}" aria-label="Save ${esc(w)} 收藏">${on ? '★' : '☆'}</button>`; };
+
+    function home() {
+      R = [];
+      const n = pool().size, again = UserStore.getMissedWords().length;
+      box.innerHTML = n ? `<div class="gcard"><span class="gbig" aria-hidden="true">👂</span><h2>Listen and find the word <span class="cn">聽一聽，選出單字</span></h2>
+          <p>${Math.min(ROUND, n)} questions, from the ${n} words you met. <span class="cn">一次 ${Math.min(ROUND, n)} 題，題目來自你讀過的 ${n} 個字。</span></p>
+          ${again ? `<p class="gsub">${again} to try again <span class="cn">有 ${again} 個上次答錯的字會再出現</span></p>` : ''}
+          <button class="gmain" id="gStart">▶ Play <span class="cn">開始玩</span></button></div>`
+        : `<div class="gcard"><span class="gbig" aria-hidden="true">📖</span><h2>Read a book first <span class="cn">先讀一本書</span></h2>
+          <p>The game uses words from your books. <span class="cn">讀過的書，單字就會變成題目。</span></p>
+          <a class="gmain" href="index.html">Go to the shelf <span class="cn">去書櫃選書</span></a></div>`;
+      if ($('gStart')) $('gStart').onclick = start;
+    }
+    function start() { R = makeRound(); at = 0; firstTry = []; ask(); }
+    function ask() {
+      const q = R[at]; let tried = false, solved = false;
+      box.innerHTML = `<div class="gcard">
+        <div class="gdots" role="img" aria-label="Question ${at + 1} of ${R.length}">${R.map((_, i) => `<i class="${i < at ? (firstTry[i] ? 'ok' : 'mid') : i === at ? 'now' : ''}"></i>`).join('')}</div>
+        <div class="gask"><button class="gmain" id="gPlay">🔊 Listen <span class="cn">再聽一次</span></button></div>
+        <p class="gword" id="gWord" role="status"></p>
+        <div class="gopts">${q.opts.map((o, i) => `<button data-o="${i}"><b>${esc(o.w)}</b><span class="glab"></span></button>`).join('')}</div>
+        <div class="gnext"><button class="gmain" id="gNext" hidden>${at === R.length - 1 ? 'Finish <span class="cn">看結果</span>' : 'Next <span class="cn">下一題</span>'} →</button></div></div>`;
+      const word = (extra) => { $('gWord').innerHTML = `<b>${esc(q.t.w)}</b>${extra || ''}`; };
+      if (!synth) { $('gWord').textContent = '選出：' + (q.t.d.zh || q.t.d.en || ''); $('gPlay').hidden = true; } // 不能朗讀的瀏覽器：改看中文選英文
+      $('gPlay').onclick = play;
+      $('gNext').onclick = () => { at++; at < R.length ? ask() : finish(); };
+      box.querySelector('.gopts').onclick = (e) => {
+        const b = e.target.closest('button'); if (!b || solved) return;
+        const o = q.opts[+b.dataset.o], ok = o === q.t;
+        if (!tried) { tried = true; firstTry[at] = ok; UserStore.recordAnswer(q.t.w, ok); }
+        if (!ok) { b.classList.add('no'); b.disabled = true; $('gWord').innerHTML = 'Try again! <span class="cn">再試一次</span>'; play(); return; }
+        solved = true; b.classList.add('ok');
+        // 答對後標出每個字的中文（中文開關打開時才看得到）
+        box.querySelectorAll('[data-o]').forEach((x) => { x.querySelector('.glab').innerHTML = `<span class="cn">${esc(q.opts[+x.dataset.o].d.zh || '')}</span>`; });
+        word(' ✓ Great! <span class="cn">答對了</span>'); play();
+        $('gNext').hidden = false; $('gNext').focus({ preventScroll: true });
+        $('gNext').scrollIntoView({ block: 'nearest' });
+      };
+      play();
+    }
+    function finish() {
+      const n = firstTry.filter(Boolean).length;
+      box.innerHTML = `<div class="gcard"><div class="gstars" role="img" aria-label="${n} of ${R.length}">${R.map((_, i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</div>
+        <h2>${n === R.length ? 'Perfect!' : 'Good job!'} ${n} / ${R.length} <span class="cn">${n === R.length ? '全部一次答對！' : '答錯的字下次會再出現'}</span></h2>
+        <ul class="gres">${R.map((q, i) => `<li><button class="gsay" data-say="${esc(q.t.w)}"><span aria-hidden="true">${q.t.pic || '🔊'}</span> <b>${esc(q.t.w)}</b> <span class="cn">${esc(q.t.d.zh || '')}</span></button><span class="${firstTry[i] ? 'yes' : 'again'}">${firstTry[i] ? '✓' : '↻ <span class="cn">再練</span>'}</span>${starBtn(q.t.w, q.t.b && q.t.b.key)}</li>`).join('')}</ul>
+        <button class="gmain" id="gStart">▶ Play again <span class="cn">再玩一次</span></button></div>`;
+      $('gStart').onclick = start;
+      if (n === R.length) say('Perfect!'); else say('Good job!');
+    }
+
+    /* ---------- 我的單字 ---------- */
+    const my = $('myBox');
+    const syncCount = () => { const n = UserStore.getSavedWords().length; $('myCount').textContent = n ? n : ''; };
+    const card = (e, star) => `<div class="wcard"><button class="card wb" data-say="${esc(e.w)}">${e.pic ? `<span class="pic" aria-hidden="true">${e.pic}</span>` : ''}<span class="word">${esc(e.w)}</span><span class="ipa">${esc(e.d.ipa || '')}</span><span class="m">${esc(e.d.en || '')}</span><span class="m cn">${esc(e.d.zh || '')}</span>${e.b ? `<span class="nb">${esc(e.b.title)}</span>` : ''}</button>${star ? starBtn(e.w, e.b && e.b.key) : ''}</div>`;
+    function drawMy() {
+      const L = UserStore.getSavedWords().map(resolve);
+      my.innerHTML = L.length ? `<p class="note">Tap a word to hear it. Tap ★ to remove it. <span class="cn">點單字聽發音；學會了就點 ★ 取消收藏。</span></p><div class="cards">${L.map((e) => card(e, true)).join('')}</div>`
+        : `<div class="gcard"><span class="gbig" aria-hidden="true">☆</span><h2>No saved words yet <span class="cn">還沒有收藏的字</span></h2>
+          <p>In a book, tap a word, then tap “☆ Save word”. <span class="cn">看書時點不熟的字，再按「☆ 收藏這個字」，就會放到這裡。</span></p><a class="gmain" href="index.html">Go to the shelf <span class="cn">去書櫃選書</span></a></div>`;
+    }
+    document.querySelector('main').addEventListener('click', (e) => {
+      const s = e.target.closest('[data-star]');
+      if (s) { // 取消後卡片先留著，按錯可以馬上再按回來
+        const on = UserStore.toggleWord(s.dataset.star, s.dataset.book);
+        document.querySelectorAll('[data-star]').forEach((x) => { if (x.dataset.star === s.dataset.star) { x.setAttribute('aria-pressed', on); x.textContent = on ? '★' : '☆'; } });
+        syncCount();
+        if (!my.hidden && s.closest('.lookup')) drawMy(); // 從查單字收藏的，上面的清單要跟著出現
+        return;
+      }
+      const c = e.target.closest('[data-say]'); if (c) say(c.dataset.say, { rate: slow ? 0.55 : 0.85 });
+    });
+    function show(tab) {
+      const isMy = tab === 'my';
+      if (synth) synth.cancel();
+      $('tabGame').setAttribute('aria-pressed', !isMy); $('tabMy').setAttribute('aria-pressed', isMy);
+      box.hidden = isMy; my.hidden = !isMy;
+      if (isMy) drawMy(); else if (!R.length || at >= R.length) home(); // 玩到一半切去看單字，回來可以接著玩
+    }
+    $('tabGame').onclick = () => show('game'); $('tabMy').onclick = () => show('my');
+    window.addEventListener('profilechange', () => { R = []; syncCount(); show(my.hidden ? 'game' : 'my'); });
+
+    /* ---------- 給爸媽查單字 ---------- */
+    const dictAll = new Map();
+    books.forEach((b) => Object.keys(b.dict || {}).forEach((w) => { if (!dictAll.has(w)) dictAll.set(w, entry(b, w)); }));
+    $('wbBook').innerHTML = '<option value="">All books 全部的書</option>' + books.map((b) => `<option value="${esc(b.key)}">${esc(b.title)} ${esc(b.titleZh || '')}</option>`).join('');
+    const find = () => {
+      const q = $('wbQ').value.trim().toLowerCase(), b = byKey[$('wbBook').value];
+      const src = b ? Object.keys(b.dict || {}).map((w) => entry(b, w)) : [...dictAll.values()];
+      const L = q || b ? src.filter((e) => !q || e.w.toLowerCase().includes(q) || (e.d.zh || '').includes(q)).sort((x, y) => (y.w === q) - (x.w === q) || x.w.localeCompare(y.w)) : [];
+      $('wbNote').textContent = q || b ? `${L.length} 個字，點單字會念出來` : `輸入單字或選一本書，共 ${dictAll.size} 個字`;
+      $('wbGrid').innerHTML = L.map((e) => card(e, true)).join('');
+    };
+    $('wbQ').oninput = find; $('wbBook').onchange = find;
+    find(); syncCount(); show(location.hash === '#my' ? 'my' : 'game');
   }
 
   /* ---------- 閱讀器 ---------- */
@@ -505,8 +656,8 @@
     const id = new URLSearchParams(location.search).get('book');
     const B = books.find((b) => b.key === id || b.id === id) || books[0];
     if (!B) { // 書已刪除，或離線且沒存過：只留說明和回書櫃按鈕
-      document.title = $('title').textContent = 'Book not found 找不到這本書';
-      document.querySelectorAll('.band .wrap > :not(.rhead), #stBar, #favBtn, body > section').forEach((el) => { el.style.display = 'none'; });
+      document.title = $('title').textContent = $('titleTop').textContent = 'Book not found 找不到這本書';
+      document.querySelectorAll('.band .wrap > :not(.rhead), #favBtn, body > section').forEach((el) => { el.style.display = 'none'; });
       const p = document.createElement('p');
       p.style.cssText = 'margin:16px 0 24px;color:#fff';
       p.innerHTML = 'It may have been removed, or you are offline.<br>這本書可能已下架，或目前沒有網路。<br><br><a class="toolbtn" style="display:inline-flex;min-height:48px;text-decoration:none" href="index.html">← Back to shelf 回書櫃</a>';
@@ -517,6 +668,7 @@
     track('book/' + B.key, '繪本：' + (B.titleZh || B.title));
     $('title').textContent = B.title;
     $('titleZh').textContent = B.titleZh;
+    $('titleTop').textContent = B.title; $('titleTopZh').textContent = B.titleZh || ''; // 手機：書名放在頂列
     const openVideo = initVideo(), A = artFor(B);
     let lv = +store.get('shelf-lv', '0'), cur = 0, auto = false;
 
@@ -528,7 +680,7 @@
     pages.innerHTML = B.pages.map((p, i) => `<article class="pg" id="pg${i}" aria-label="Page ${i + 1}">
       <div class="art">${p.art(A)}</div>
       <div class="txt"><span class="num">${i + 1} / ${B.pages.length}</span><p class="en" id="en${i}"></p>
-      <p class="zh cn" id="zh${i}">${esc(p.z)}</p><button class="rd" data-i="${i}">▶ Read this page <span class="cn">唸這一頁</span></button></div></article>`).join('');
+      <p class="zh cn" id="zh${i}">${esc(p.z)}</p><button class="rd" data-i="${i}">▶ Read this page <span class="cn">唸這一頁</span></button>${i === B.pages.length - 1 && window.UserStore ? '<button class="done" id="doneBtn" aria-pressed="false"></button>' : ''}</div></article>`).join('');
     dots.innerHTML = B.pages.map(() => '<span class="dot"></span>').join('');
     const segs = (i) => (lv ? B.pages[i].c : B.pages[i].e);
     const text = (i) => segs(i).map((s) => s[1]).join(' ');
@@ -552,12 +704,10 @@
     function go(i) { i = Math.max(0, Math.min(B.pages.length - 1, i)); $('pg' + i).scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' }); }
     function jump(i) { const p = $('pg' + i); pages.scrollTo({ left: pages.scrollLeft + p.getBoundingClientRect().left - pages.getBoundingClientRect().left, behavior: 'instant' }); mark(i); }
     function syncSt() {
-      const now = $('stNow'), btn = $('doneBtn'); if (!now || !btn) return;
-      const st = UserStore.getBookState(B.key).status, done = st === 'finished';
-      now.hidden = done; now.className = 'stnow ' + st;
-      now.innerHTML = st === 'reading' ? 'Reading <span class="cn">閱讀中</span>' : '○ Unread <span class="cn">未讀</span>';
+      const btn = $('doneBtn'); if (!btn) return; // 在最後一頁的「唸這一頁」下方
+      const done = UserStore.getBookState(B.key).status === 'finished';
       btn.setAttribute('aria-pressed', done);
-      btn.innerHTML = done ? '✓ Done <span class="cn">已讀完</span>' : 'Mark as done <span class="cn">標記已讀完</span>';
+      btn.innerHTML = done ? '✓ Done <span class="cn">已讀完</span>' : '🏅 Mark as done <span class="cn">標記已讀完</span>';
     }
     // 下一集按鈕：有下一集、而且翻到最後一頁才出現
     let nextEp = null;
@@ -571,7 +721,12 @@
     }
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) mark(+e.target.id.slice(2)); }), { root: pages, threshold: 0.6 });
     B.pages.forEach((_, i) => io.observe($('pg' + i)));
-    function stopAuto() { auto = false; $('allBtn').setAttribute('aria-pressed', false); $('allBtn').innerHTML = '▶ Read the whole book <span class="cn">整本唸給我聽</span>'; }
+    function showAuto(on) { // 手機只留 ▶／■ 圖示（.lbl 隱藏），所以名稱另外寫在 aria-label
+      auto = on; const b = $('allBtn'); b.setAttribute('aria-pressed', on);
+      b.setAttribute('aria-label', on ? 'Stop 停止' : 'Read the whole book 整本唸給我聽');
+      b.innerHTML = on ? '■ <span class="lbl">Stop</span>' : '▶ <span class="lbl">Read the whole book <span class="cn">整本唸給我聽</span></span>';
+    }
+    function stopAuto() { showAuto(false); }
     function readPage(i) {
       say(text(i), { words: [...$('en' + i).querySelectorAll('.w')], done: () => {
         if (auto && i < B.pages.length - 1) { go(i + 1); setTimeout(() => auto && readPage(i + 1), 900); } else stopAuto();
@@ -579,20 +734,18 @@
     }
 
     const dlg = $('wordDlg');
-    function lookup(w) {
-      const k = w.toLowerCase(), d = B.dict || {};
-      if (d[k]) return d[k];
-      for (const t of [k.replace(/'s$/, ''), k.replace(/s$/, ''), k.replace(/ed$/, ''), k.replace(/ing$/, '')]) if (d[t]) return d[t];
-      return null;
-    }
-    function picFor(w) {
-      const P = Object.assign({}, window.PICS || {}, B.pics || {}), k = w.toLowerCase();
-      for (const t of [k, k.replace(/'s$/, ''), k.replace(/s$/, ''), k.replace(/es$/, ''), k.replace(/ed$/, ''), k.replace(/d$/, ''), k.replace(/ing$/, '')]) if (P[t]) return P[t];
-      return '';
-    }
+    const picFor = (w) => picIn(B, w);
+    let cardWord = ''; // 收藏用的字：字典裡的原形（例 Pigs → pig），查不到就用小寫
+    const syncSave = () => {
+      const b = $('wcSave'); if (!b || !window.UserStore) return;
+      const on = UserStore.isWordSaved(cardWord);
+      b.hidden = false; b.setAttribute('aria-pressed', on);
+      b.innerHTML = on ? '★ Saved <span class="cn">已收藏</span>' : '☆ Save word <span class="cn">收藏這個字</span>';
+    };
     function wordCard(w) {
       if (!w) return;
-      const d = lookup(w) || { ipa: '', en: 'Tap the speaker to hear it.', zh: '' };
+      const k = dictKey(B, w), d = k ? B.dict[k] : { ipa: '', en: 'Tap the speaker to hear it.', zh: '' };
+      cardWord = k || w.toLowerCase(); syncSave();
       $('wcWord').textContent = w; $('wcIpa').textContent = d.ipa || '';
       $('wcEn').textContent = d.en || ''; $('wcZh').textContent = d.zh || '';
       $('wcZh').hidden = !d.zh;
@@ -601,6 +754,7 @@
       say(w, { rate: slow ? 0.55 : 0.85 });
     }
     $('wcSay').onclick = () => say($('wcWord').textContent, { rate: slow ? 0.55 : 0.85 });
+    if ($('wcSave')) $('wcSave').onclick = () => { UserStore.toggleWord(cardWord, B.key); syncSave(); drawCards(); };
     $('wcClose').onclick = () => dlg.close();
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
@@ -620,13 +774,14 @@
     $('slowBtn').onclick = () => { slow = !slow; store.set('shelf-slow', slow ? '1' : '0'); renderText(); };
     $('allBtn').onclick = () => {
       if (auto) { stopAuto(); if (synth) synth.cancel(); return; }
-      auto = true; $('allBtn').setAttribute('aria-pressed', true); $('allBtn').textContent = '■ Stop'; readPage(cur);
+      showAuto(true); readPage(cur);
     };
     hasVideo(B, (ok) => { if (ok) { $('vidBtn').hidden = false; $('vidBtn').onclick = () => { stopAuto(); openVideo(B); };
       if (location.hash === '#video') { history.replaceState(null, '', location.pathname + location.search); openVideo(B); } } }); // 從 🔔 新影片點進來
 
     const keys = Object.entries(B.dict || {}).filter(([, d]) => d.k);
-    $('cards').innerHTML = keys.map(([w, d]) => `<button class="card" data-w="${esc(w)}">${picFor(w) ? `<span class="pic" aria-hidden="true">${picFor(w)}</span>` : ''}<span class="word">${esc(w)}</span><span class="ipa">${esc(d.ipa)}</span><span class="m">${esc(d.en)}</span><span class="m cn">${esc(d.zh)}</span></button>`).join('');
+    const drawCards = () => { $('cards').innerHTML = keys.map(([w, d]) => `<button class="card" data-w="${esc(w)}">${picFor(w) ? `<span class="pic" aria-hidden="true">${picFor(w)}</span>` : ''}<span class="word">${esc(w)}</span><span class="ipa">${esc(d.ipa)}</span><span class="m">${esc(d.en)}</span><span class="m cn">${esc(d.zh)}</span>${window.UserStore && UserStore.isWordSaved(w) ? '<span class="star" role="img" aria-label="Saved 已收藏">★</span>' : ''}</button>`).join(''); };
+    drawCards();
     $('cards').onclick = (e) => { const c = e.target.closest('.card'); if (c) wordCard(c.dataset.w); };
 
     const right = new Set();
@@ -641,7 +796,10 @@
     $('plan').innerHTML = (B.plan || []).map((d) => `<div class="step"><b>${esc(d[0])}</b><p>${esc(d[1])}</p></div>`).join('');
 
     const favBtn = $('favBtn');
-    if ($('doneBtn')) $('doneBtn').onclick = () => { UserStore.toggleFinished(B.key); syncSt(); };
+    if ($('doneBtn')) $('doneBtn').onclick = () => { 
+      const st = UserStore.toggleFinished(B.key); syncSt();
+      if (st === 'finished') { const n = UserStore.countFinished(UserStore.getActiveProfile().id, shelfKeys()); toast(`🏅 ${n} ${n > 1 ? 'books' : 'book'} done! 已讀完 ${n} 本`); }
+    };
     if (favBtn && window.UserStore) {
       const syncFav = (on) => { favBtn.setAttribute('aria-pressed', on); favBtn.innerHTML = `${HEART} <b>Fav</b> <span class="cn">最愛</span>`; };
       syncFav(UserStore.getBookState(B.key).isFavorite);
@@ -664,13 +822,36 @@
   }
 
   /* ---------- 啟動 ---------- */
-  // 用瀏覽器「上一頁」回來時，重新讀取最新的閱讀狀態
-  window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  const page = document.body.dataset.page, isReader = page === 'reader', want = new URLSearchParams(location.search).get('book');
+  // 回到瀏覽器保留的上一頁時：書櫃直接沿用，只重讀閱讀紀錄並重畫（有沒有新書由 update.js 在背景查）；其他頁重新載入
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    if (page !== 'shelf' || !window.UserStore || !UserStore.reload) return location.reload();
+    document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+    UserStore.reload(); // 會發出 profilechange，書櫃和讀者按鈕跟著重畫
+    initCn();
+    track('shelf', '書櫃首頁');
+  });
+  // 按「回書櫃」時，書櫃若就在前面的瀏覽紀錄裡，就退回那一頁（不用重新下載），否則照一般連結開
+  const isShelfUrl = (u) => { const a = new URL(u, location.href); return a.origin === location.origin && a.pathname.replace(/index\.html$/, '') === new URL('./', location.href).pathname; };
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href="index.html"]');
+    if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const nav = window.navigation;
+    if (nav && nav.entries && nav.currentEntry) {
+      const hit = nav.entries().slice(0, nav.currentEntry.index).reverse().find((x) => x.url && isShelfUrl(x.url));
+      if (hit) { e.preventDefault(); nav.traverseTo(hit.key).finished.catch(() => {}); }
+    } else if (document.referrer && isShelfUrl(document.referrer) && history.length > 1) { // 較舊的瀏覽器：只在上一頁就是書櫃時
+      e.preventDefault();
+      const t = setTimeout(() => { location.href = a.href; }, 1000); // 退不回去時的保險
+      window.addEventListener('pagehide', () => clearTimeout(t), { once: true });
+      history.back();
+    }
+  });
   initCn(); initFull(); initProfile();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
-  const page = document.body.dataset.page, isReader = page === 'reader', want = new URLSearchParams(location.search).get('book');
   loadBooks(isReader && /^[\w-]+$/.test(want || '') ? want : null, (books) => {
-    if (!isReader) track(page === 'words' ? 'words' : 'shelf', page === 'words' ? '單字庫' : '書櫃首頁');
+    if (!isReader) track(page === 'words' ? 'words' : 'shelf', page === 'words' ? '單字遊戲' : '書櫃首頁');
     if (isReader) reader(books); else if (page === 'words') words(books); else { shelf(books); initNews(books.filter(canShow)); }
   });
 })();
