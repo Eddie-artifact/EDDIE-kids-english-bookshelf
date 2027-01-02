@@ -11,5 +11,10 @@ window.BOOK_FILES = [
   "books/who-painted-my-tree.js",
   "books/how-heavy-is-the-elephant.js",
   "books/what-a-pretty-box.js",
-  "books/who-took-my-axe.js"
+  "books/who-took-my-axe.js",
+  "books/am-i-a-butterfly.js",
+  "books/i-cant-hear-it.js",
+  "books/maybe-yes-maybe-no.js",
+  "books/no-silver-here.js",
+  "books/which-one-wins.js"
 ];
